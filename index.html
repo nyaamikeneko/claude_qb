@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>循環器QB</title>
+<meta name="claude:search" content="循環器内科・心臓血管外科の過去問を1問ずつ解く、クエスチョンバンク風の問題演習アプリ。分野・年度・正誤で絞り込んで演習し、解説、自己評価、解答履歴、メモ、フォルダを使える。記録はブラウザに保存される。ライムグリーンと紺の画面。">
+<style>
+:root{color-scheme:light;--lime:#dfea4e;--navy:#1c2f86;--blue:#0f47a1;--sky:#5b9ff0;--green:#2f8f7f;--red:#d3435c;--bg:#f2f4f7;--line:#dde1e8;--ink:#1f2937;--sub:#556070;--pale:#eef3fc}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;overflow-x:clip;color-scheme:light;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;min-height:44px;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+
+header{background:var(--lime);color:var(--navy);padding-top:env(safe-area-inset-top);position:sticky;top:0;z-index:5}
+header .wrap{display:flex;align-items:center;height:56px;gap:4px}
+header h1{font-size:21px;font-weight:600;flex:1}
+header h1 button{display:flex;align-items:center;gap:8px;font-weight:600}
+.mark{font-size:15px;line-height:1;border:2px solid;border-radius:99px;padding:5px 9px;font-weight:800}
+header .ic{width:44px;display:grid;place-items:center}
+
+.card{background:#fff;border-radius:12px;padding:16px;margin-top:12px}
+.hero{background:var(--navy);color:#fff;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}
+.hero b.big{font-size:46px;line-height:1.05;font-weight:700}
+.hero b.big small{font-size:17px;font-weight:500;opacity:.85}
+.hero p{font-size:14px}
+.bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#dfe3ea}
+.hero .bar{grid-column:1/-1;margin-top:8px;background:#ffffff33}
+.bar i{display:block}.ok{background:var(--sky)}.ng{background:var(--red)}
+.hero .ok{background:var(--lime)}.hero .ng{background:#ff8b9c}
+.key{font-size:13px;display:flex;gap:14px;grid-column:1/-1}
+.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
+h2{font-size:17px;margin-bottom:8px}
+h3{font-size:14px;color:var(--sub);font-weight:500;margin:14px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);border-radius:99px;padding:0 14px;font-size:14px;background:#fff}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.cat{display:grid;grid-template-columns:1fr auto;width:100%;text-align:left;gap:0 10px;padding:9px 10px;border-radius:8px;border:1.5px solid transparent;font-size:15px}
+.cat span:nth-child(2){font-size:13px;color:var(--sub)}
+.cat .bar{grid-column:1/-1;height:7px}
+.cat[aria-pressed=true]{background:var(--pale);border-color:var(--navy)}
+.pri{background:var(--blue);color:#fff;border-radius:8px;padding:0 26px;min-height:48px;font-weight:600}
+.full{width:100%;margin-top:16px}
+.sec{border:1.5px solid var(--blue);color:var(--blue);border-radius:8px;padding:0 16px;background:#fff}
+.danger{color:var(--red);border-color:var(--red)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.prog{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 16px 14px}
+.prog b{color:var(--blue);font-weight:600}
+.prog .bar{grid-column:1/-1;height:9px}.prog .bar i{background:var(--blue);border-radius:99px}
+.qh{display:flex;align-items:center;gap:6px;margin:-6px 0 4px}
+.qh h2{color:var(--blue);margin:0;flex:1;font-size:19px}
+.qh h2 small{font-size:13px;color:var(--sub);font-weight:400;margin-left:8px}
+.tag{background:#e3e6ec;border-radius:6px;font-size:13px;padding:0 10px;min-height:36px}
+.ic{width:44px;display:grid;place-items:center;color:#8d95a3}.ic.on{color:var(--blue)}.ic.on svg{fill:#cfe0fa}
+.stem{white-space:pre-wrap;line-height:1.85;overflow-wrap:anywhere}
+.stem b{border-bottom:2px solid var(--red)}
+.figs{display:grid;gap:10px;margin-top:14px}
+.fig{padding:0;display:block;text-align:left;max-width:520px;width:100%}
+.fig img{display:block;width:100%;height:auto;border:1px solid var(--line)}
+.fig small{font-size:13px;color:var(--sub)}
+.opts{margin-top:18px;display:grid;gap:6px}
+.opt{display:grid;grid-template-columns:1fr 52px;gap:6px}
+.opt>button{border:1.5px solid var(--line);border-radius:6px;background:#fff;min-height:54px}
+.pick{display:grid;grid-template-columns:44px 1fr;align-items:center;text-align:left;padding:9px 10px 9px 4px;line-height:1.55}
+.pick i{font-style:normal;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;margin:auto;font-size:18px}
+.pick[aria-pressed=true]{border-color:var(--sky);background:#f3f8ff}
+.pick[aria-pressed=true] i,.mine i{background:var(--sky);color:#fff;font-weight:700}
+.cut{color:#8d95a3;text-decoration:line-through;font-size:15px}
+.cut[aria-pressed=true]{background:#e3e6ec}
+.struck .pick span{text-decoration:line-through;color:#a3aab5}
+.opt.done{grid-template-columns:1fr}.opt.done .pick{cursor:default}
+.opt.right .pick{border:2px solid var(--green);color:var(--green)}
+.opt.wrong .pick{border-color:var(--red)}.opt.wrong i{background:var(--red)}
+.nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:16px}
+.nav button:last-child{justify-self:end}.nav button:first-child{justify-self:start}
+.nav .t{display:flex;align-items:center;gap:4px;font-size:15px}
+.res{border:1.5px solid var(--sky);padding:0 16px}.res.bad{border-color:var(--red)}
+.res>div{padding:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.res>div+div{border-top:1.5px dashed var(--line)}
+.mk{font-size:54px;line-height:1;color:var(--sky);font-weight:300}.bad .mk{color:var(--red)}
+.src{font-size:13px;background:#e3e6ec;border-radius:4px;padding:0 8px}
+.src.est{background:#fff0c7;color:#6b4c00}
+.hit{background:var(--green);color:#fff;border-radius:4px;font-size:13px;padding:1px 8px;white-space:nowrap}
+.self{gap:2px!important}.self button{width:42px;font-size:25px;line-height:1;color:#b9bfc9}
+.self button[aria-pressed=true]{color:var(--sky);font-weight:700}
+.warn{background:#fff6dc;border-radius:8px;padding:10px 14px;font-size:15px;margin-top:12px;color:#5c4300}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--sub);text-align:left}td,th{padding:7px 6px;border-bottom:1px solid var(--line)}
+.band{background:var(--blue);color:#fff;border-radius:6px;padding:6px 14px;font-weight:500;font-size:16px;margin:0}
+.ex h3{font-size:16px;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:4px;margin:16px 6px 10px}
+.ex p{margin:0 6px}
+.ex dl{margin:0 6px}.ex dt{font-weight:600;line-height:1.6}.ex dd{margin:2px 0 16px}
+.ex .small{font-size:13px;color:var(--sub);margin-top:6px}
+.sim{display:block;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:8px 6px}
+.item{display:grid;grid-template-columns:34px 1fr;width:100%;text-align:left;gap:8px;padding:11px 4px;border-bottom:1px solid var(--line);align-items:start}
+.item em{font-style:normal;font-size:23px;line-height:1.2;text-align:center;color:#b9bfc9}
+.item em.o{color:var(--sky)}.item em.x{color:var(--red)}
+.item b{color:var(--blue)}.item small{color:var(--sub);font-size:13px;margin-left:8px}
+.item p{font-size:14px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.find{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:10px 14px;background:#fff;min-height:48px}
+.empty{padding:22px 6px;color:var(--sub)}
+textarea{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:12px;font-size:16px;line-height:1.7;background:#fff}
+
+nav.tab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;width:min(440px,calc(100% - 32px));background:#fffffff2;border:1px solid var(--line);border-radius:99px;box-shadow:0 6px 24px #1f293726;display:grid;grid-template-columns:repeat(4,1fr);padding:4px 14px}
+nav.tab button{display:grid;justify-items:center;gap:1px;font-size:13px;line-height:1.3;padding:6px 0;color:#434b57}
+nav.tab button[aria-current=page]{color:var(--blue);font-weight:600}
+
+dialog{border:0;border-radius:16px 16px 0 0;padding:0;width:min(760px,100%);max-width:100%;margin:auto auto 0;max-height:82dvh;color:var(--ink)}
+dialog::backdrop{background:#10182f80}
+dialog .top{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;padding:8px 8px 8px 18px;border-bottom:1px solid var(--line);z-index:1}
+dialog .top h2{margin:0}
+dialog .body{padding:14px 18px calc(24px + env(safe-area-inset-bottom))}
+#zoom{width:100vw;height:100dvh;max-height:none;border-radius:0;background:#000;color:#fff;margin:0;overflow:hidden}
+#zoom[open]{display:grid;grid-template-rows:auto 1fr}
+#zoom .top{background:#000;border-color:#333;padding-top:calc(8px + env(safe-area-inset-top))}
+#zoom .pan{overflow:auto;display:flex}
+#zoom img{margin:auto;display:block;flex:none;height:auto}
+#zoom .ic{color:#fff;font-size:24px}
+@media(min-width:800px){dialog{border-radius:16px;margin:auto}#zoom{margin:0}.figs.two{grid-template-columns:1fr 1fr;align-items:start}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .25s}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1><button id="logo"><span class="mark">QB</span>循環器</button></h1>
+  <button class="ic" id="btn-search" aria-label="問題を検索" style="color:inherit"><svg class="i" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg></button>
+  <button class="ic" id="btn-data" aria-label="データ管理" style="color:inherit"><svg class="i" viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="4"/></svg></button>
+</div></header>
+<main class="wrap" id="main"><p class="empty" id="load">問題を読み込んでいます…</p></main>
+<nav class="tab" aria-label="メニュー">
+  <button data-tab="home"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>ホーム</button>
+  <button data-tab="list"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>問題一覧</button>
+  <button data-tab="ref"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8"/></svg>基準値</button>
+  <button data-tab="memo"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg>メモ</button>
+</nav>
+<dialog id="sheet" aria-labelledby="sheet-t"><div class="top"><h2 id="sheet-t"></h2><button class="ic" data-close aria-label="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div class="body" id="sheet-b"></div></dialog>
+<dialog id="zoom" aria-label="図の拡大"><div class="top"><div class="row"><button class="ic" id="z-out" aria-label="縮小">−</button><button class="ic" id="z-in" aria-label="拡大">＋</button></div><button class="ic" data-close aria-label="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div><div class="pan"><img id="z-img" alt="拡大した図"></div></dialog>
+
+<script>
+{
+const KEY = 'qb-circ-v1', L = 'abcde', SELF = ['◎', '○', '△', '×', '−'];
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+/* ---------- 保存データ ----------
+   hist: {問題id: [{t:時刻, a:['a'], ok:1, s:'○'}]}  memo: {id:文}  folder: {id:1}
+   cur: 進行中の演習 {ids, i, pick:{id:[]}, cut:{id:[]}, done:{id:1}}  filt: 絞り込み */
+const blank = () => ({hist: {}, memo: {}, folder: {}, cur: null, filt: {year: [], cat: [], st: 'all', order: 'seq'}});
+let canSave = true;
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+const clean = d => {
+  const b = blank();
+  for (const k of ['hist', 'memo', 'folder']) if (isObj(d[k])) b[k] = d[k];
+  for (const k in b.hist) if (!Array.isArray(b.hist[k]) || !b.hist[k].every(h => isObj(h) && Array.isArray(h.a))) delete b.hist[k];
+  if (isObj(d.cur) && Array.isArray(d.cur.ids) && d.cur.ids.length) b.cur = {i: 0, pick: {}, cut: {}, done: {}, ...d.cur};
+  if (isObj(d.filt)) b.filt = {...b.filt, ...d.filt};
+  return b;
+};
+let S;
+try { S = clean(JSON.parse(localStorage.getItem(KEY)) || {}); } catch { S = blank(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch { canSave = false; } };
+save();
+
+let Q = [], by = {}, view = 'home', word = '', listSt = 'all';
+const last = id => (S.hist[id] || []).at(-1);
+const nowQ = () => view === 'quiz' && S.cur ? by[S.cur.ids[S.cur.i]] : null;
+const STATES = {all: 'すべて', none: '未解答', ng: '不正解', weak: '自己評価△×', folder: 'フォルダ', memo: 'メモあり'};
+const inState = (q, st) => { const h = last(q.id); return st === 'none' ? !h : st === 'ng' ? h && !h.ok : st === 'weak' ? h && (h.s === '△' || h.s === '×') : st === 'folder' ? !!S.folder[q.id] : st === 'memo' ? !!S.memo[q.id] : true; };
+const chosen = () => Q.filter(q => (!S.filt.year.length || S.filt.year.includes(q.year)) && (!S.filt.cat.length || S.filt.cat.includes(q.cat)) && inState(q, S.filt.st));
+const tally = qs => { let ok = 0, ng = 0; for (const q of qs) { const h = last(q.id); if (h) h.ok ? ok++ : ng++; } return {n: qs.length, ok, ng}; };
+const bar = t => `<div class="bar"><i class="ok" style="width:${t.ok / t.n * 100}%"></i><i class="ng" style="width:${t.ng / t.n * 100}%"></i></div>`;
+const chip = (act, v, label, on) => `<button class="chip" data-act="${act}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(label)}</button>`;
+const ico = {
+  pen: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM4 23h16"/></svg>',
+  fold: '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500h5"/></svg>'};
+
+const start = ids => { S.cur = {ids, i: 0, pick: {}, cut: {}, done: {}}; save(); go('quiz'); };
+const go = v => { view = v; render(); scrollTo(0, 0); };
+
+/* ---------- 画面 ---------- */
+const home = () => {
+  const t = tally(Q), d = t.ok + t.ng, c = S.cur, n = chosen().length, f = S.filt;
+  const cats = [...new Set(Q.map(q => q.cat))], left = c && c.ids.filter(id => !c.done[id]).length;
+  return `${canSave ? '' : '<p class="warn">このブラウザでは保存できません。プライベートブラウズを解除するか、別のブラウザで開いてください。</p>'}
+  <section class="card hero"><b class="big">${d}<small> / ${t.n}問</small></b><p>解答済み<br>最新の正答率 ${d ? Math.round(t.ok / d * 100) + '%' : '−'}</p>${bar(t)}
+    <p class="key"><span style="--c:var(--lime)">正解 ${t.ok}</span><span style="--c:#ff8b9c">不正解 ${t.ng}</span><span style="--c:#ffffff55">未解答 ${t.n - d}</span></p></section>
+  ${left ? `<button class="sec full" data-act="resume" style="margin-top:12px">演習の続きから（${c.i + 1}/${c.ids.length}問目）</button>` : ''}
+  <section class="card"><h2>演習をつくる</h2>
+    <h3>状態</h3><div class="chips">${Object.entries(STATES).map(([k, v]) => chip('st', k, v, f.st === k)).join('')}</div>
+    <h3>年度</h3><div class="chips">${[...new Set(Q.map(q => q.year))].map(y => chip('year', y, y, f.year.includes(y))).join('')}</div>
+    <h3>分野（選ばなければ全分野）</h3>${cats.map(k => { const u = tally(Q.filter(q => q.cat === k)); return `<button class="cat" data-act="cat" data-v="${esc(k)}" aria-pressed="${f.cat.includes(k)}"><span>${esc(k)}</span><span>${u.ok + u.ng}/${u.n}問</span>${bar(u)}</button>`; }).join('')}
+    <h3>出題順</h3><div class="chips">${chip('order', 'seq', '年度順', f.order === 'seq')}${chip('order', 'rnd', 'ランダム', f.order === 'rnd')}</div>
+    <button class="pri full" data-act="start" ${n ? '' : 'disabled'}>${n ? n + '問で演習を始める' : '条件に合う問題がありません'}</button>
+  </section>`;
+};
+
+const row = q => { const h = last(q.id); return `<button class="item" data-act="open" data-v="${q.id}"><em class="${h ? h.ok ? 'o' : 'x' : ''}">${h ? h.ok ? '○' : '×' : '−'}</em><span><b>${q.id}</b><small>${esc(q.cat)}${S.folder[q.id] ? '・フォルダ' : ''}${S.memo[q.id] ? '・メモ' : ''}</small><p>${esc(q.stem)}</p></span></button>`; };
+const found = () => { const w = word.trim().toLowerCase().split(/\s+/).filter(Boolean); return Q.filter(q => inState(q, listSt) && w.every(x => (q.id + q.stem + q.opts.join() + (last(q.id) ? q.dx : '') + (S.memo[q.id] || '')).toLowerCase().includes(x))); };
+const rows = () => { const r = found(); return `<h3>${r.length}問</h3>${r.map(row).join('') || '<p class="empty">該当する問題がありません。</p>'}`; };
+const list = () => `<section class="card"><input class="find" id="find" type="search" placeholder="問題文・選択肢・番号で検索" aria-label="検索" value="${esc(word)}">
+  <div class="chips" style="margin-top:12px">${Object.entries(STATES).map(([k, v]) => chip('lst', k, v, listSt === k)).join('')}</div><div id="rows">${rows()}</div></section>`;
+
+const NEG = /(誤っている|適切でない|適当でない|正しくない|不適切な|必要としない|用いない|ならない|考えにくい|当てはまらない|でない(?=の))/g;
+const stem = q => { const p = q.stem.split('\n'); p[p.length - 1] = esc(p.at(-1)).replace(NEG, '<b>$1</b>').replace(/([２2]つ選べ)/, '<b>$1</b>'); return p.map((x, i) => i < p.length - 1 ? esc(x) : x).join('\n'); };
+const fdate = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}/${z(d.getMonth() + 1)}/${z(d.getDate())}`; };
+
+const quiz = () => {
+  const c = S.cur, q = nowQ();
+  if (!q) return '<p class="card">演習がありません。ホームから始めてください。</p>';
+  const done = !!c.done[q.id], pick = c.pick[q.id] || [], cut = c.cut[q.id] || [], h = last(q.id), N = c.ids.length, end = c.i === N - 1;
+  const move = mid => `<div class="nav"><button class="t" data-act="prev" ${c.i ? '' : 'disabled'}><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>前の問題</button>${mid}<button class="t" data-act="next">${end ? '結果を見る' : '次の問題'}<svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
+  const opts = q.opts.map((o, k) => { const l = L[k], on = pick.includes(l);
+    if (done) return `<div class="opt done ${q.ans.includes(l) ? 'right' : on ? 'wrong' : ''}"><button class="pick ${on ? 'mine' : ''}" disabled style="opacity:1"><i>${l}</i><span>${esc(o)}</span></button></div>`;
+    return `<div class="opt ${cut.includes(l) ? 'struck' : ''}"><button class="pick" data-act="pick" data-v="${l}" aria-pressed="${on}"><i>${l}</i><span>${esc(o)}</span></button><button class="cut" data-act="cut" data-v="${l}" aria-pressed="${cut.includes(l)}" aria-label="選択肢${l}に取り消し線">Aa</button></div>`; }).join('');
+  let out = `<section class="card prog"><button class="t" style="justify-self:start" data-act="home">‹ 戻る</button><b>演習 ${c.i + 1}/${N}問目</b><span></span><div class="bar"><i style="width:${(c.i + 1) / N * 100}%"></i></div></section>
+  <section class="card"><div class="qh"><h2>${q.id}<small>${h ? S.hist[q.id].length + '回解答' : '未解答'}</small></h2><button class="tag" data-act="ref">基準値</button><button class="ic ${S.memo[q.id] ? 'on' : ''}" data-act="memo" aria-label="メモを書く">${ico.pen}</button><button class="ic ${S.folder[q.id] ? 'on' : ''}" data-act="folder" aria-pressed="${!!S.folder[q.id]}" aria-label="フォルダに入れる">${ico.fold}</button></div>
+  <p class="stem">${stem(q)}</p>
+  ${q.img.length ? `<div class="figs ${q.img.length > 1 ? 'two' : ''}">${q.img.map(([f, w, hh], k) => `<button class="fig" data-act="zoom" data-v="${f}" aria-label="図を拡大"><img src="data/img/${f}" width="${w}" height="${hh}" alt="${q.id}の図${q.img.length > 1 ? 'AB'[k] : ''}"><small>${q.img.length > 1 ? '図' + 'AB'[k] + '　' : ''}タップで拡大</small></button>`).join('')}</div>` : ''}
+  <div class="opts">${opts}</div></section>`;
+  if (!done) return out + move(`<button class="pri" data-act="answer" ${pick.length === q.ans.length ? '' : 'disabled'}>解答する</button>`);
+  const sim = Q.filter(x => x.dx === q.dx && x.id !== q.id), hs = S.hist[q.id] || [];
+  out += `<section class="card res ${h.ok ? '' : 'bad'}"><div>結果：<span class="mk">${h.ok ? '○' : '×'}</span></div>
+    <div>正解：<b>${q.ans.join('・')}</b><span class="src ${q.src === '推定' ? 'est' : ''}">${{解答: '資料の解答', 仮解答: '資料の仮解答', 推定: '資料に解答なし・AIによる推定'}[q.src]}</span></div>
+    <div class="self">自己評価：${SELF.map(s => `<button data-act="self" data-v="${s}" aria-pressed="${h.s === s}">${s}</button>`).join('')}</div></section>
+  ${q.note ? `<p class="warn">要確認：${esc(q.note)}</p>` : ''}
+  <section class="card" style="padding:8px 16px 14px"><table><tr><th>解答履歴</th><th>選択した解答</th><th>自己評価</th></tr>${hs.slice(-5).reverse().map(x => `<tr><td>${fdate(x.t)}</td><td><b>${esc(x.a.join('・'))}</b>　${x.ok ? '正解' : '不正解'}</td><td>${esc(x.s || '−')}</td></tr>`).join('')}</table></section>
+  ${move('<button class="pri" data-act="retry">リトライ</button>')}
+  <section class="card ex"><h2 class="band">解説</h2><h3>診断・テーマ</h3><p>${esc(q.dx)}（${esc(q.cat)}）</p><h3>解法の要点</h3><p>${esc(q.point)}</p>
+    <h3>選択肢解説</h3><dl>${q.opts.map((o, k) => `<dt>${L[k]}　${esc(o)}${q.ans.includes(L[k]) ? ' <span class="hit">正解</span>' : ''}</dt><dd>${esc(q.ex[k])}</dd>`).join('')}</dl>
+    <p class="small">解説は資料にないためAIが作成しました。重要な点は教科書で確認してください。</p>
+    ${S.memo[q.id] ? `<h3>メモ</h3><p class="stem">${esc(S.memo[q.id])}</p>` : ''}
+    ${sim.length ? `<h3>同じテーマの問題</h3>${sim.map(x => { const k = last(x.id); return `<button class="sim" data-act="jump" data-v="${x.id}">${x.id}　${k ? k.ok ? '○' : '×' : '未解答'}</button>`; }).join('')}` : ''}</section>${move('<span></span>')}`;
+  return out;
+};
+
+const result = () => {
+  const c = S.cur, d = c.ids.filter(id => c.done[id] && by[id]), ng = d.filter(id => !last(id).ok), ok = d.length - ng.length;
+  return `<section class="card hero"><b class="big">${ok}<small> / ${d.length}問正解</small></b><p>正答率 ${d.length ? Math.round(ok / d.length * 100) + '%' : '−'}<br>未解答 ${c.ids.length - d.length}問</p>${bar({n: c.ids.length, ok, ng: ng.length})}</section>
+  <section class="card"><div class="row"><button class="pri" data-act="again" ${ng.length ? '' : 'disabled'}>間違えた${ng.length}問を解く</button><button class="sec" data-act="resume">問題に戻る</button><button class="sec" data-act="home">ホームへ</button></div>
+  <h3>この演習の問題</h3>${c.ids.map((id, i) => by[id] && `<button class="item" data-act="goto" data-v="${i}"><em class="${c.done[id] ? last(id).ok ? 'o' : 'x' : ''}">${c.done[id] ? last(id).ok ? '○' : '×' : '−'}</em><span><b>${id}</b><small>${c.done[id] ? esc(by[id].dx) : '未解答'}</small></span></button>`).join('')}</section>`;
+};
+
+const render = () => {
+  $('#main').innerHTML = {home, list, quiz, result}[view]();
+  for (const b of $$('nav.tab button')) b.dataset.tab === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+};
+
+/* ---------- シート ---------- */
+const sheet = (title, html) => { $('#sheet-t').textContent = title; $('#sheet-b').innerHTML = html; if (!$('#sheet').open) $('#sheet').showModal(); $('#sheet').scrollTop = 0; };
+const REF = [['血算', [['赤血球', '男 435〜555万 / 女 386〜492万/μL'], ['Hb', '男 13.7〜16.8 / 女 11.6〜14.8 g/dL'], ['Ht', '男 40.7〜50.1 / 女 35.1〜44.4%'], ['白血球', '3,300〜8,600/μL'], ['血小板', '15.8〜34.8万/μL']]],
+  ['生化学', [['総蛋白', '6.6〜8.1 g/dL'], ['アルブミン', '4.1〜5.1 g/dL'], ['総ビリルビン', '0.4〜1.5 mg/dL'], ['AST', '13〜30 U/L'], ['ALT', '男 10〜42 / 女 7〜23 U/L'], ['LD', '124〜222 U/L'], ['CK', '男 59〜248 / 女 41〜153 U/L'], ['尿素窒素', '8〜20 mg/dL'], ['クレアチニン', '男 0.65〜1.07 / 女 0.46〜0.79 mg/dL'], ['尿酸', '男 3.7〜7.8 / 女 2.6〜5.5 mg/dL'], ['血糖', '73〜109 mg/dL'], ['HbA1c', '4.9〜6.0%'], ['LDLコレステロール', '65〜163 mg/dL'], ['CRP', '0.14 mg/dL以下'], ['BNP', '18.4 pg/mL以下']]],
+  ['電解質', [['Na', '138〜145 mEq/L'], ['K', '3.6〜4.8 mEq/L'], ['Cl', '101〜108 mEq/L'], ['Ca', '8.8〜10.1 mg/dL']]],
+  ['動脈血ガス', [['pH', '7.35〜7.45'], ['PaO₂', '80〜100 Torr'], ['PaCO₂', '35〜45 Torr'], ['HCO₃⁻', '22〜26 mEq/L']]],
+  ['循環の目安', [['心胸郭比', '50%以下'], ['左室駆出率', '50%以上で保持'], ['肺動脈楔入圧', '18 mmHg以上でうっ血'], ['心係数', '2.2 L/分/㎡以下で低灌流'], ['ABI', '0.90以下で狭窄を疑う'], ['PQ時間', '0.12〜0.20秒'], ['QRS幅', '0.12秒以上で脚ブロックなど']]]];
+const ref = () => sheet('基準値', REF.map(([t, r]) => `<h3>${t}</h3><table>${r.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`).join('') + '<p class="empty" style="font-size:13px">血算・生化学・電解質は共用基準範囲をもとにした目安です。問題文に基準値があればそちらを優先してください。</p>');
+const memo = () => {
+  const q = nowQ();
+  if (q) { sheet(q.id + 'のメモ', `<textarea id="memo" rows="7" placeholder="覚えたいことを書く（自動で保存されます）" aria-label="メモ">${esc(S.memo[q.id] || '')}</textarea>`); $('#memo').dataset.id = q.id; return; }
+  const m = Q.filter(x => S.memo[x.id]);
+  sheet('メモ一覧', m.map(x => `<button class="item" data-act="open" data-v="${x.id}"><em>・</em><span><b>${x.id}</b><p>${esc(S.memo[x.id])}</p></span></button>`).join('') || '<p class="empty">メモはまだありません。問題画面の鉛筆ボタンから書けます。</p>');
+};
+const data = (msg = '') => sheet('データ管理', `<p>解答履歴・メモ・フォルダは、このブラウザにだけ保存されます。サイトデータを消したり別の端末で開いたりすると引き継がれません。ときどきバックアップしてください。</p>
+  <h3>バックアップ</h3><button class="sec" data-act="copy">記録をコピー</button><textarea id="out" rows="3" readonly aria-label="バックアップの文字列" style="margin-top:8px">${esc(JSON.stringify(S))}</textarea>
+  <h3>復元（今の記録は置き換わります）</h3><textarea id="in" rows="3" placeholder="コピーした記録を貼り付ける" aria-label="復元する記録"></textarea><button class="sec" data-act="restore">復元する</button>
+  <h3>初期化</h3><button class="sec danger" data-act="wipe">すべての記録を消す</button><p role="status" id="msg" style="margin-top:12px;color:var(--blue)">${esc(msg)}</p>`);
+
+let zw = 1;
+const zoom = () => { $('#z-img').style.width = zw * 100 + '%'; };
+
+/* ---------- 操作 ---------- */
+const toggle = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
+const act = {
+  home: () => go('home'), resume: () => go('quiz'), ref, memo,
+  st: v => { S.filt.st = v; }, order: v => { S.filt.order = v; },
+  year: v => { S.filt.year = toggle(S.filt.year, +v); }, cat: v => { S.filt.cat = toggle(S.filt.cat, v); },
+  start: () => { const ids = chosen().map(q => q.id); if (S.filt.order === 'rnd') for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; } start(ids); },
+  lst: v => { listSt = v; },
+  open: v => { $('#sheet').close(); const ids = view === 'list' ? found().map(q => q.id) : [v]; start(ids); S.cur.i = Math.max(0, ids.indexOf(v)); go('quiz'); },
+  jump: v => { const c = S.cur, k = c.ids.indexOf(v); if (k >= 0) c.i = k; else { c.ids.splice(c.i + 1, 0, v); c.i++; } go('quiz'); },
+  goto: v => { S.cur.i = +v; go('quiz'); },
+  again: () => start(S.cur.ids.filter(id => S.cur.done[id] && !last(id).ok)),
+  prev: () => { S.cur.i--; go('quiz'); },
+  next: () => { if (S.cur.i < S.cur.ids.length - 1) { S.cur.i++; go('quiz'); } else go('result'); },
+  pick: v => { const q = nowQ(), p = S.cur.pick[q.id] || []; S.cur.pick[q.id] = q.ans.length === 1 ? (p[0] === v ? [] : [v]) : p.includes(v) || p.length < q.ans.length ? toggle(p, v) : [...p.slice(1), v]; },
+  cut: v => { const q = nowQ(); S.cur.cut[q.id] = toggle(S.cur.cut[q.id] || [], v); },
+  answer: () => { const q = nowQ(), a = [...S.cur.pick[q.id]].sort(), ok = a.join() === q.ans.join() ? 1 : 0; (S.hist[q.id] ||= []).push({t: Date.now(), a, ok, s: ok ? '○' : '×'}); S.cur.done[q.id] = 1; save(); render(); $('.res').scrollIntoView({block: 'center'}); return true; },
+  retry: () => { const id = nowQ().id; delete S.cur.done[id]; delete S.cur.pick[id]; delete S.cur.cut[id]; go('quiz'); },
+  self: v => { last(nowQ().id).s = v; },
+  folder: () => { const id = nowQ().id; S.folder[id] ? delete S.folder[id] : S.folder[id] = 1; },
+  zoom: v => { zw = 1; $('#z-img').src = 'data/img/' + v; zoom(); $('#zoom').showModal(); return true; },
+  copy: async () => { const o = $('#out'); try { await navigator.clipboard.writeText(o.value); $('#msg').textContent = 'コピーしました。メモアプリなどに貼り付けて保存してください。'; } catch { o.focus(); o.select(); $('#msg').textContent = '自動でコピーできませんでした。上の文字列を選択してコピーしてください。'; } return true; },
+  restore: () => { let d; try { d = JSON.parse($('#in').value); } catch {} if (!isObj(d) || !isObj(d.hist)) { $('#msg').textContent = '読み込めませんでした。コピーした記録をそのまま貼り付けてください。'; return true; } S = clean(d); fix(); save(); go('home'); data('復元しました。'); return true; },
+  wipe: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと消えます'; return true; } S = blank(); save(); go('home'); data('すべての記録を消しました。'); return true; }
+};
+const NOREDRAW = new Set(['ref', 'memo']);
+const fix = () => { const c = S.cur; if (c) { c.ids = c.ids.filter(id => by[id]); c.i = Math.min(Math.max(0, c.i | 0), c.ids.length - 1); for (const id in c.done) if (!last(id)) delete c.done[id]; if (!c.ids.length) S.cur = null; } };
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('close' in b.dataset) return b.closest('dialog').close();
+  if (b.dataset.tab) { const t = b.dataset.tab; if (!Q.length) return; return t === 'ref' ? ref() : t === 'memo' ? memo() : go(t); }
+  const k = b.dataset.act; if (!k) return;
+  const stop = act[k](b.dataset.v, b);
+  if (NOREDRAW.has(k) || stop === true) return;
+  save(); const sel = `[data-act="${k}"]` + (b.dataset.v ? `[data-v="${CSS.escape(b.dataset.v)}"]` : '');
+  render(); $('#main ' + sel)?.focus({preventScroll: true});
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'find') { word = e.target.value; $('#rows').innerHTML = rows(); }
+  if (e.target.id === 'memo') { const id = e.target.dataset.id, v = e.target.value; v.trim() ? S.memo[id] = v : delete S.memo[id]; save(); }
+});
+$('#sheet').addEventListener('close', () => { if (Q.length && view === 'quiz') render(); });
+for (const d of $$('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+$('#z-in').onclick = () => { zw = Math.min(6, zw * 1.5); zoom(); };
+$('#z-out').onclick = () => { zw = Math.max(1, zw / 1.5); zoom(); };
+$('#logo').onclick = () => Q.length && go('home');
+$('#btn-search').onclick = () => { if (Q.length) { go('list'); $('#find').focus(); } };
+$('#btn-data').onclick = () => data();
+document.addEventListener('keydown', e => {
+  if (!nowQ() || e.target.matches('input,textarea') || $('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), on = s => $(`#main [data-act=${s}]:not(:disabled)`)?.click();
+  if (k === 'arrowright') on('next'); else if (k === 'arrowleft') on('prev'); else if (L.includes(k) && k.length === 1) $(`#main [data-act=pick][data-v=${k}]`)?.click();
+});
+
+fetch('data/questions.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { Q = j; by = Object.fromEntries(Q.map(q => [q.id, q])); fix(); save(); render(); })
+  .catch(() => { $('#load').textContent = '問題データ（data/questions.json）を読み込めませんでした。READMEの手順でデータを用意し、Webサーバー経由で開いてください。'; });
+}
+</script>
+</body>
+</html>

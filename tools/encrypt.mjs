@@ -15,7 +15,10 @@ if (!fs.existsSync(pf)) {
 const pass = fs.readFileSync(pf, 'utf8').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
 if (pass.length < 16) throw Error('合言葉は英数字16文字以上にしてください');
 
-const salt = c.getRandomValues(new Uint8Array(16));
+// salt を引き継ぐと、合言葉を入力済みの端末で再入力がいらない。合言葉を変えるときは --all を付ける
+const all = process.argv.includes('--all'), mf = at('enc/meta.json');
+const salt = !all && fs.existsSync(mf) ? Buffer.from(JSON.parse(fs.readFileSync(mf, 'utf8')).salt, 'base64') : c.getRandomValues(new Uint8Array(16));
+const fresh = all || !fs.existsSync(mf);
 const base = await c.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
 const key = await c.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt']);
 const seal = async buf => {
@@ -28,7 +31,7 @@ const qs = JSON.parse(fs.readFileSync(at('data/questions.json'), 'utf8')), files
 let n = 0;
 for (const q of qs) for (const [f] of q.img) {
   files[f] = `f${n++}.bin`;
-  fs.writeFileSync(at('enc/' + files[f]), await seal(fs.readFileSync(at('data/img/' + f))));
+  if (fresh) fs.writeFileSync(at('enc/' + files[f]), await seal(fs.readFileSync(at('data/img/' + f))));
 }
 fs.writeFileSync(at('enc/q.bin'), await seal(Buffer.from(JSON.stringify({qs, files}))));
 fs.writeFileSync(at('enc/meta.json'), JSON.stringify({salt: Buffer.from(salt).toString('base64'), iter: ITER}) + '\n');

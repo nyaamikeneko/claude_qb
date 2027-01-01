@@ -23,5 +23,5 @@ python3 -m http.server 8000   # http://localhost:8000 を開く
 `enc/` があると、アプリは最初に合言葉を尋ねます。合言葉はコミットしないでください。
 
 ```sh
-node tools/encrypt.mjs   # data/passphrase.txt の合言葉で enc/ を作り直す
+node tools/encrypt.mjs   # data/passphrase.txt の合言葉で enc/q.bin を更新（図や合言葉を変えたら --all）
 ```

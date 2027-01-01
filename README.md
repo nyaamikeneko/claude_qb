@@ -5,7 +5,7 @@
 
 ## 問題データについて
 
-試験問題・図・解答・解説は著作権と公開範囲の都合で、このリポジトリに含めていません（`data/` は `.gitignore` 済み）。
+試験問題・図・解答・解説は著作権と公開範囲の都合で、そのままの形ではこのリポジトリに含めていません（`data/` は `.gitignore` 済み）。
 
 - `data/explanations.txt` … `番号|分野|テーマ|解法の要点|aの解説|b|c|d|e` を1問1行
 - `data/overrides.json` … `{"estimated": {問題id: 解答}, "caution": {問題id: 注記}}`
@@ -15,4 +15,13 @@
 pip install pymupdf pillow
 python3 tools/build_data.py 問題.pdf
 python3 -m http.server 8000   # http://localhost:8000 を開く
+```
+
+## GitHub Pages 版
+
+`enc/` には、合言葉で暗号化した問題と図（PBKDF2-SHA256 60万回 + AES-256-GCM）だけを置きます。
+`enc/` があると、アプリは最初に合言葉を尋ねます。合言葉はコミットしないでください。
+
+```sh
+node tools/encrypt.mjs   # data/passphrase.txt の合言葉で enc/ を作り直す
 ```

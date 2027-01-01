@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>循環器QB</title>
+<meta name="robots" content="noindex,nofollow">
 <meta name="claude:search" content="循環器内科・心臓血管外科の過去問を1問ずつ解く、クエスチョンバンク風の問題演習アプリ。分野・年度・正誤で絞り込んで演習し、解説、自己評価、解答履歴、メモ、フォルダを使える。記録はブラウザに保存される。ライムグリーンと紺の画面。">
 <style>
 :root{color-scheme:light;--lime:#dfea4e;--navy:#1c2f86;--blue:#0f47a1;--sky:#5b9ff0;--green:#2f8f7f;--red:#d3435c;--bg:#f2f4f7;--line:#dde1e8;--ink:#1f2937;--sub:#556070;--pale:#eef3fc}
@@ -171,6 +172,17 @@ save();
 
 let Q = [], by = {}, view = 'home', word = '', listSt = 'all';
 const last = id => (S.hist[id] || []).at(-1);
+/* 暗号化版（enc/）では図を復号してから表示する */
+let files = null, secret = null;
+const urls = {};
+const dec = async (k, name) => { const r = await fetch('enc/' + name); if (!r.ok) throw Error('net'); const b = await r.arrayBuffer(); return crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, k, b.slice(12)); };
+const src = f => !files ? `src="data/img/${f}"` : urls[f] ? `src="${urls[f]}"` : `data-enc="${f}"`;
+const showImg = async (im, f) => {
+  if (!files) { im.src = 'data/img/' + f; return; }
+  im.dataset.want = f;
+  try { urls[f] ||= URL.createObjectURL(new Blob([await dec(secret, files[f])], {type: 'image/jpeg'})); if (im.dataset.want === f) im.src = urls[f]; }
+  catch { im.alt = '図を読み込めませんでした。通信状態を確認して開き直してください。'; }
+};
 const nowQ = () => view === 'quiz' && S.cur ? by[S.cur.ids[S.cur.i]] : null;
 const STATES = {all: 'すべて', none: '未解答', ng: '不正解', weak: '自己評価△×', folder: 'フォルダ', memo: 'メモあり'};
 const inState = (q, st) => { const h = last(q.id); return st === 'none' ? !h : st === 'ng' ? h && !h.ok : st === 'weak' ? h && (h.s === '△' || h.s === '×') : st === 'folder' ? !!S.folder[q.id] : st === 'memo' ? !!S.memo[q.id] : true; };
@@ -223,7 +235,7 @@ const quiz = () => {
   let out = `<section class="card prog"><button class="t" style="justify-self:start" data-act="home">‹ 戻る</button><b>演習 ${c.i + 1}/${N}問目</b><span></span><div class="bar"><i style="width:${(c.i + 1) / N * 100}%"></i></div></section>
   <section class="card"><div class="qh"><h2>${q.id}<small>${h ? S.hist[q.id].length + '回解答' : '未解答'}</small></h2><button class="tag" data-act="ref">基準値</button><button class="ic ${S.memo[q.id] ? 'on' : ''}" data-act="memo" aria-label="メモを書く">${ico.pen}</button><button class="ic ${S.folder[q.id] ? 'on' : ''}" data-act="folder" aria-pressed="${!!S.folder[q.id]}" aria-label="フォルダに入れる">${ico.fold}</button></div>
   <p class="stem">${stem(q)}</p>
-  ${q.img.length ? `<div class="figs ${q.img.length > 1 ? 'two' : ''}">${q.img.map(([f, w, hh], k) => `<button class="fig" data-act="zoom" data-v="${f}" aria-label="図を拡大"><img src="data/img/${f}" width="${w}" height="${hh}" alt="${q.id}の図${q.img.length > 1 ? 'AB'[k] : ''}"><small>${q.img.length > 1 ? '図' + 'AB'[k] + '　' : ''}タップで拡大</small></button>`).join('')}</div>` : ''}
+  ${q.img.length ? `<div class="figs ${q.img.length > 1 ? 'two' : ''}">${q.img.map(([f, w, hh], k) => `<button class="fig" data-act="zoom" data-v="${f}" aria-label="図を拡大"><img ${src(f)} width="${w}" height="${hh}" alt="${q.id}の図${q.img.length > 1 ? 'AB'[k] : ''}"><small>${q.img.length > 1 ? '図' + 'AB'[k] + '　' : ''}タップで拡大</small></button>`).join('')}</div>` : ''}
   <div class="opts">${opts}</div></section>`;
   if (!done) return out + move(`<button class="pri" data-act="answer" ${pick.length === q.ans.length ? '' : 'disabled'}>解答する</button>`);
   const sim = Q.filter(x => x.dx === q.dx && x.id !== q.id), hs = S.hist[q.id] || [];
@@ -250,6 +262,7 @@ const result = () => {
 
 const render = () => {
   $('#main').innerHTML = {home, list, quiz, result}[view]();
+  for (const im of $$('#main img[data-enc]')) showImg(im, im.dataset.enc);
   for (const b of $$('nav.tab button')) b.dataset.tab === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
 };
 
@@ -295,7 +308,7 @@ const act = {
   retry: () => { const id = nowQ().id; delete S.cur.done[id]; delete S.cur.pick[id]; delete S.cur.cut[id]; go('quiz'); },
   self: v => { last(nowQ().id).s = v; },
   folder: () => { const id = nowQ().id; S.folder[id] ? delete S.folder[id] : S.folder[id] = 1; },
-  zoom: v => { zw = 1; $('#z-img').src = 'data/img/' + v; zoom(); $('#zoom').showModal(); return true; },
+  zoom: v => { zw = 1; showImg($('#z-img'), v); zoom(); $('#zoom').showModal(); return true; },
   copy: async () => { const o = $('#out'); try { await navigator.clipboard.writeText(o.value); $('#msg').textContent = 'コピーしました。メモアプリなどに貼り付けて保存してください。'; } catch { o.focus(); o.select(); $('#msg').textContent = '自動でコピーできませんでした。上の文字列を選択してコピーしてください。'; } return true; },
   restore: () => { let d; try { d = JSON.parse($('#in').value); } catch {} if (!isObj(d) || !isObj(d.hist)) { $('#msg').textContent = '読み込めませんでした。コピーした記録をそのまま貼り付けてください。'; return true; } S = clean(d); fix(); save(); go('home'); data('復元しました。'); return true; },
   wipe: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'もう一度押すと消えます'; return true; } S = blank(); save(); go('home'); data('すべての記録を消しました。'); return true; }
@@ -330,8 +343,37 @@ document.addEventListener('keydown', e => {
   if (k === 'arrowright') on('next'); else if (k === 'arrowleft') on('prev'); else if (L.includes(k) && k.length === 1) $(`#main [data-act=pick][data-v=${k}]`)?.click();
 });
 
-fetch('data/questions.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { Q = j; by = Object.fromEntries(Q.map(q => [q.id, q])); fix(); save(); render(); })
-  .catch(() => { $('#load').textContent = '問題データ（data/questions.json）を読み込めませんでした。READMEの手順でデータを用意し、Webサーバー経由で開いてください。'; });
+const boot = j => { Q = j; by = Object.fromEntries(Q.map(q => [q.id, q])); fix(); save(); render(); };
+const KEYK = 'qb-circ-key', b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const unlock = async raw => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), d = JSON.parse(new TextDecoder().decode(await dec(k, 'q.bin'))); secret = k; files = d.files; boot(d.qs); };
+const gate = (meta, msg = '') => {
+  $('#main').innerHTML = `<form class="card" id="gate"><h2>合言葉を入力</h2><p>共有された合言葉を入れると問題が表示されます。この端末では次回から入力を省けます。</p><input class="find" id="pass" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="合言葉" style="margin-top:12px"><button class="pri full">開く</button><p role="status" id="gate-msg" style="margin-top:10px;color:var(--red)">${esc(msg)}</p></form>`;
+  $('#gate').onsubmit = async e => {
+    e.preventDefault();
+    const b = $('#gate button'), m = $('#gate-msg'), p = $('#pass').value.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!p) { m.textContent = '合言葉を入力してください。'; return; }
+    b.disabled = true; m.textContent = ''; b.textContent = '確認しています…';
+    try {
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(p), 'PBKDF2', false, ['deriveBits']);
+      const raw = new Uint8Array(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: b64(meta.salt), iterations: meta.iter}, base, 256));
+      await unlock(raw);
+      try { localStorage.setItem(KEYK, btoa(String.fromCharCode(...raw))); } catch {}
+    } catch (x) { b.disabled = false; b.textContent = '開く'; m.textContent = x.name === 'OperationError' ? '合言葉が違います。' : '読み込めませんでした。通信状態を確認してもう一度試してください。'; }
+  };
+};
+(async () => {
+  try {
+    const r = await fetch('enc/meta.json').catch(() => null);
+    const meta = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!meta) { const d = await fetch('data/questions.json'); if (!d.ok) throw 0; return boot(await d.json()); }
+    let raw = null; try { raw = localStorage.getItem(KEYK); } catch {}
+    if (!raw) return gate(meta);
+    try { await unlock(b64(raw)); } catch (x) {
+      if (x.name !== 'OperationError') throw x;
+      gate(meta, '合言葉が変わりました。新しい合言葉を入力してください。');
+    }
+  } catch { $('#main').innerHTML = '<p class="card">問題を読み込めませんでした。通信状態を確認して、ページを開き直してください。</p>'; }
+})();
 }
 </script>
 </body>

@@ -11,13 +11,17 @@
 - 公開するのは `tools/encrypt.mjs` が作る `enc/` だけ。
 - コミット前に `git status` と `git diff --cached --stat` を見て、問題文・解答・図が平文で入っていないことを確かめる。
 - 図に氏名・ID・施設名などが写っていないか、`data/<科目>/img/` を全部見る。写っていたら `crop_top` で切るか、画像を塗りつぶす。
-- `index.html` は合言葉を扱う。外部スクリプト・解析タグ・外部への送信を足さない。
+- `index.html` は合言葉を扱う。外部スクリプト・解析タグ・外部への送信を足さない。例外は `worker/` への匿名の解答集計だけ。送る項目（乱数の番号・科目・問題id・選択肢・正誤・自己評価・日時）を増やすときは、先に利用者へ確認し、画面の説明も直す。合言葉・復号鍵・メモ・問題文は送らない。
+- 集計の管理パスワード（`ADMIN_KEY`）とCloudflareのAPIトークンを、コード・コミット・Issue に書かない。
 
 ## 構成
 
 | 場所 | 内容 |
 |---|---|
 | `index.html` | アプリ全体（HTML・CSS・JS） |
+| `stats.html` | 解答状況の集計画面（管理パスワードが必要） |
+| `config.json` | 集計サーバーのURL。空なら送信しない |
+| `worker/` | 集計サーバー（Cloudflare Workers + D1） |
 | `subjects.json` | 科目の一覧（公開される） |
 | `enc/<科目id>/` | 暗号化した問題と図。手で編集しない |
 | `data/<科目id>/` | 平文データ。コミットしない |
@@ -100,6 +104,14 @@ PDFの形が違って読み取れないときは `build_data.py` を直すか、
 ```
 
 `opts` は2〜5個、`ans` はアルファベット順で複数可、`img` は `[ファイル名, 幅, 高さ]`（jpgのみ）、`src` は `解答`・`仮解答`・`推定`。`note`（注意書き）は任意。
+
+## 解答状況の集計
+
+アプリは解答を `localStorage` の `qb-stat` にためて `worker/` に送る。届かなかった分は次に開いたときに送り直す。`?plain` では送らない。
+
+- サーバーは、合言葉の復号鍵から作ったトークンを持つ端末だけを受け付ける。**`tools/rekey.mjs` で合言葉を変えたら**、アプリで新しい合言葉を入れてから `stats.html` を開き、「今の合言葉で受け付ける」を押す。
+- 公開: `worker/` で `npx wrangler d1 create qb-stats` を実行して出たidを `wrangler.jsonc` に書き、`npx wrangler d1 execute qb-stats --remote --file schema.sql`、`npx wrangler deploy`、`npx wrangler secret put ADMIN_KEY` の順に実行する。最後にURL（末尾の `/` なし）を `config.json` の `stats` に書く。`wrangler.jsonc` は変更後に `npx wrangler deploy` で反映する。
+- フォークでは `config.json` の `stats` を空にするか、自分のサーバーを作って `ALLOWED_ORIGIN` を自分のサイトに変える。
 
 ## 公開する
 

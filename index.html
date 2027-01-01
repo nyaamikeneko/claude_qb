@@ -196,6 +196,34 @@ const showImg = async (im, f) => {
   try { urls[f] ||= URL.createObjectURL(new Blob([await dec(secret, files[f])], {type: 'image/jpeg'})); if (im.dataset.want === f) im.src = urls[f]; }
   catch { im.alt = '図を読み込めませんでした。通信状態を確認して開き直してください。'; }
 };
+
+/* ---------- 解答状況の集計（匿名） ----------
+   config.json の stats に送信先があるときだけ働く。送るのは 乱数の番号・科目・問題id・選択肢・正誤・自己評価・日時。
+   qb-stat: {id: 乱数, off: 1なら停止, q: [未送信の解答]}。合言葉そのものは送らず、復号鍵から作ったトークンを送る */
+let statUrl = '', token = '', sending = false, timer = 0;
+const stat = () => { let d; try { d = JSON.parse(localStorage.getItem('qb-stat')); } catch {} return {id: '', off: 0, ...(isObj(d) ? d : {}), q: Array.isArray(d?.q) ? d.q : []}; };
+const setStat = d => { try { localStorage.setItem('qb-stat', JSON.stringify(d)); return true; } catch { return false; } };
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const makeToken = async raw => hex(await crypto.subtle.digest('SHA-256', new Uint8Array([...new TextEncoder().encode('qb-stats-v1:'), ...raw])));
+const report = (id, h) => {
+  const d = stat(); if (!statUrl || !token || d.off) return;
+  d.id ||= hex(crypto.getRandomValues(new Uint8Array(16)));
+  const e = {sub: SUB.id, id, t: h.t, a: h.a.join(''), ok: h.ok, s: h.s};
+  d.q = [...d.q.filter(x => !(x.sub === e.sub && x.id === id && x.t === e.t)), e].slice(-2000);
+  if (setStat(d)) { clearTimeout(timer); timer = setTimeout(flush, 3000); }
+};
+const flush = async () => {
+  clearTimeout(timer);
+  const d = stat(), ev = d.q.slice(0, 200); if (!statUrl || !token || d.off || !ev.length || sending) return;
+  sending = true; let ok = false;
+  try { ok = (await fetch(statUrl + '/answers', {method: 'POST', body: JSON.stringify({token, uid: d.id, ev}), keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer'})).ok; } catch {}
+  sending = false; if (!ok) return; // 失敗した分は残り、次に開いたときや通信が戻ったときに送る
+  const sent = new Set(ev.map(e => JSON.stringify(e))), n = stat(); n.q = n.q.filter(e => !sent.has(JSON.stringify(e))); setStat(n);
+  if (n.q.length) timer = setTimeout(flush, 1000);
+};
+addEventListener('online', () => flush());
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
 const nowQ = () => view === 'quiz' && S.cur ? by[S.cur.ids[S.cur.i]] : null;
 const EV = ['◎', '○', '△', '×', '未'], EVN = ['◎', '○', '△', '×', '未演習'];
 const mark = (v, z = 24) => { const k = '◎○△×'.indexOf(v); return `<svg class="m ${'aotx'[k] || 'n'}" width="${z}" height="${z}" viewBox="0 0 24 24" role="img" aria-label="${v === '未' ? '未演習' : v}">${['<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/>', '<circle cx="12" cy="12" r="10"/>', '<path d="M12 3.500L22 20.500H2z"/>', '<path d="M4 4l16 16M20 4L4 20"/>'][k] || '<path d="M5 12h14"/>'}</svg>`; };
@@ -227,7 +255,8 @@ const home = () => {
   <p style="font-size:14px;color:var(--sub);margin-top:6px">最新の正答率 ${t.ok + t.ng ? Math.round(t.ok / (t.ok + t.ng) * 100) + '%' : '−'}</p>
   <div class="chips" style="margin-top:8px" role="group" aria-label="年度">${[...new Set(Q.map(q => q.year))].map(y => chip('year', y, y, f.year.includes(y))).join('')}</div>
   ${cats().map(k => `<div class="crow"><button class="box" data-act="cat" data-v="${esc(k)}" aria-pressed="${f.cat.includes(k)}" aria-label="${esc(k)}を選ぶ"></button>${line(k, ys.filter(q => q.cat === k), k)}</div>`).join('')}
-  ${f.cat.length ? `<button class="pri full stick" data-act="list" ${n ? '' : 'disabled'}>選んだ分野の問題一覧へ（${n}問）</button>` : ''}`;
+  ${f.cat.length ? `<button class="pri full stick" data-act="list" ${n ? '' : 'disabled'}>選んだ分野の問題一覧へ（${n}問）</button>` : ''}
+  ${statUrl && token ? `<p style="font-size:13px;color:var(--sub);margin-top:14px">解答状況を匿名で集計して${stat().off ? 'いません（停止中）' : 'います'}。<button data-act="data" style="color:var(--blue);text-decoration:underline">内容と設定</button></p>` : ''}`;
 };
 
 const found = () => {
@@ -304,9 +333,10 @@ const memo = () => {
   const m = Q.filter(x => S.memo[x.id]);
   sheet('メモ一覧', m.map(x => `<button class="item" data-act="open" data-v="${x.id}"><em>・</em><span><b>${x.id}</b><p>${esc(S.memo[x.id])}</p></span></button>`).join('') || '<p class="empty">メモはまだありません。問題画面の鉛筆ボタンから書けます。</p>');
 };
-const data = (msg = '') => sheet(`データ管理（${SUB.name}）`, `<p>解答履歴・メモ・フォルダは、このブラウザにだけ保存されます。サイトデータを消したり別の端末で開いたりすると引き継がれません。ときどきバックアップしてください。</p>
+const data = (msg = '') => sheet(`データ管理（${SUB.name}）`, `<p>解答履歴・メモ・フォルダは、このブラウザに保存されます。サイトデータを消したり別の端末で開いたりすると引き継がれません。ときどきバックアップしてください。</p>
   <h3>バックアップ</h3><button class="sec" data-act="copy">記録をコピー</button><textarea id="out" rows="3" readonly aria-label="バックアップの文字列" style="margin-top:8px">${esc(JSON.stringify({sub: SUB.id, ...S}))}</textarea>
   <h3>復元（今の記録は置き換わります）</h3><textarea id="in" rows="3" placeholder="コピーした記録を貼り付ける" aria-label="復元する記録"></textarea><button class="sec" data-act="restore">復元する</button>
+  ${statUrl && token ? `<h3>解答状況の集計</h3><p>利用人数と問題ごとの正答率を知るため、解答を匿名で送っています。送るのは、この端末用の乱数の番号、科目、問題番号、選んだ選択肢、正誤、自己評価、日時です。名前、メモ、合言葉は送りません。</p><button class="sec" data-act="stat">${stat().off ? '送信を再開する' : '送信を止める'}</button>` : ''}
   <h3>初期化</h3><button class="sec danger" data-act="wipe">すべての記録を消す</button><p role="status" id="msg" style="margin-top:12px;color:var(--blue)">${esc(msg)}</p>`);
 
 let zw = 1;
@@ -316,7 +346,8 @@ const zoom = () => { $('#z-img').style.width = zw * 100 + '%'; };
 const toggle = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 const act = {
   sub: v => { if (v !== SUB.id) location.search = '?s=' + v; return true; },
-  home: () => go('home'), resume: () => go('quiz'), ref, memo,
+  home: () => go('home'), resume: () => go('quiz'), ref, memo, data: () => { data(); return true; },
+  stat: () => { const d = stat(); d.off = d.off ? 0 : 1; if (d.off) d.q = []; const ok = setStat(d); render(); data(!ok ? '設定を保存できませんでした。' : d.off ? '送信を止めました。送信済みの分は残ります。' : '送信を再開しました。'); return true; },
   year: v => { S.filt.year = toggle(S.filt.year, +v); }, cat: v => { S.filt.cat = toggle(S.filt.cat, v); },
   show: v => { S.filt.cat = v ? [v] : []; word = ''; go('list'); }, list: () => { word = ''; go('list'); },
   ev: v => { S.filt.ev = toggle(S.filt.ev || EV, v); }, sort: v => { S.filt.sort = v; }, only: v => { S.filt.only = S.filt.only === v ? '' : v; }, rnd: () => { S.filt.rnd = S.filt.rnd ? 0 : 1; },
@@ -329,9 +360,9 @@ const act = {
   next: () => { if (S.cur.i < S.cur.ids.length - 1) { S.cur.i++; go('quiz'); } else go('result'); },
   pick: v => { const q = nowQ(), p = S.cur.pick[q.id] || []; S.cur.pick[q.id] = q.ans.length === 1 ? (p[0] === v ? [] : [v]) : p.includes(v) || p.length < q.ans.length ? toggle(p, v) : [...p.slice(1), v]; },
   cut: v => { const q = nowQ(); S.cur.cut[q.id] = toggle(S.cur.cut[q.id] || [], v); },
-  answer: () => { const q = nowQ(), a = [...S.cur.pick[q.id]].sort(), ok = a.join() === q.ans.join() ? 1 : 0; (S.hist[q.id] ||= []).push({t: Date.now(), a, ok, s: ok ? '○' : '×'}); S.cur.done[q.id] = 1; save(); render(); $('.res').scrollIntoView({block: 'center'}); return true; },
+  answer: () => { const q = nowQ(), a = [...S.cur.pick[q.id]].sort(), ok = a.join() === q.ans.join() ? 1 : 0; (S.hist[q.id] ||= []).push({t: Date.now(), a, ok, s: ok ? '○' : '×'}); S.cur.done[q.id] = 1; save(); report(q.id, last(q.id)); render(); $('.res').scrollIntoView({block: 'center'}); return true; },
   retry: () => { const id = nowQ().id; delete S.cur.done[id]; delete S.cur.pick[id]; delete S.cur.cut[id]; go('quiz'); },
-  self: v => { last(nowQ().id).s = v; },
+  self: v => { const id = nowQ().id, h = last(id); h.s = v; report(id, h); },
   folder: () => { const id = nowQ().id; S.folder[id] ? delete S.folder[id] : S.folder[id] = 1; },
   zoom: v => { zw = 1; showImg($('#z-img'), v); zoom(); $('#zoom').showModal(); return true; },
   copy: async () => { const o = $('#out'); try { await navigator.clipboard.writeText(o.value); $('#msg').textContent = 'コピーしました。メモアプリなどに貼り付けて保存してください。'; } catch { o.focus(); o.select(); $('#msg').textContent = '自動でコピーできませんでした。上の文字列を選択してコピーしてください。'; } return true; },
@@ -370,7 +401,7 @@ document.addEventListener('keydown', e => {
 
 const boot = j => { Q = j; by = Object.fromEntries(Q.map(q => [q.id, q])); fix(); save(); render(); };
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const unlock = async raw => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), d = JSON.parse(new TextDecoder().decode(await dec(k, 'q.bin'))); secret = k; files = d.files; boot(d.qs); };
+const unlock = async raw => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), d = JSON.parse(new TextDecoder().decode(await dec(k, 'q.bin'))); secret = k; files = d.files; token = await makeToken(raw); boot(d.qs); flush(); };
 const gate = (meta, msg = '') => {
   $('#main').innerHTML = `<form class="card" id="gate"><h2>合言葉を入力</h2><p>共有された合言葉を入れると問題が表示されます。この端末では次回から入力を省けます。</p><input class="find" id="pass" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="合言葉" style="margin-top:12px"><button class="pri full">開く</button><p role="status" id="gate-msg" style="margin-top:10px;color:var(--red)">${esc(msg)}</p></form>`;
   $('#gate').onsubmit = async e => {
@@ -398,6 +429,7 @@ const gate = (meta, msg = '') => {
     $('#sub').textContent = SUB.name; document.title = SUB.name + 'QB';
     /* ?plain を付けると、暗号化前の data/ を表示する（手元での確認用） */
     const r = par.has('plain') ? null : await fetch('enc/meta.json').catch(() => null);
+    try { statUrl = par.has('plain') ? '' : (await (await fetch('config.json')).json()).stats || ''; } catch {}
     const meta = r && r.ok ? await r.json().catch(() => null) : null;
     if (!meta) { const d = await fetch(`data/${SUB.id}/questions.json`); if (!d.ok) throw 0; return boot(await d.json()); }
     let raw = null; try { raw = localStorage.getItem(KEYK); } catch {}

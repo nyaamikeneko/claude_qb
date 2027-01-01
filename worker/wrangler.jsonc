@@ -1,0 +1,9 @@
+{
+  "name": "qb-stats",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "vars": {"ALLOWED_ORIGIN": "https://nyaamikeneko.github.io"},
+  // database_id は wrangler d1 create qb-stats で出た値（秘密ではない）
+  "d1_databases": [{"binding": "DB", "database_name": "qb-stats", "database_id": "00000000-0000-0000-0000-000000000000"}]
+}

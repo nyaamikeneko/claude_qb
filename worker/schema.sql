@@ -1,0 +1,8 @@
+-- 解答1回につき1行。氏名・IPアドレス・メモ・問題文は入れない
+CREATE TABLE IF NOT EXISTS ev (
+  sub TEXT NOT NULL, qid TEXT NOT NULL, uid TEXT NOT NULL, t INTEGER NOT NULL,
+  a TEXT NOT NULL, ok INTEGER NOT NULL, s TEXT NOT NULL,
+  PRIMARY KEY (sub, qid, uid, t)
+) WITHOUT ROWID;
+-- accept: 受け付ける送信トークンの SHA-256
+CREATE TABLE IF NOT EXISTS conf (k TEXT PRIMARY KEY, v TEXT NOT NULL);

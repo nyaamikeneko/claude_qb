@@ -1,38 +1,52 @@
-// data/ の問題と図を暗号化して enc/ に書き出す（GitHub Pages 用）。
-// 合言葉は data/passphrase.txt（コミットしない）。なければ自動で作る。
-import {webcrypto as c} from 'node:crypto';
+// data/<科目>/ の問題と図を暗号化して enc/<科目>/ に書き出す。
+// 使い方: node tools/encrypt.mjs <科目id>
+// 合言葉は全科目共通で data/passphrase.txt（コミットしない）。変えるときは tools/rekey.mjs。
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {at, subject, die, readJSON, makeKey, seal, unseal, random, readPass, newPass, ITER} from './lib.mjs';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = p => path.join(root, p);
-const ITER = 600000, ABC = 'abcdefghjkmnpqrstuvwxyz23456789x'; // 読み間違えやすい文字は使わない
-const pf = at('data/passphrase.txt');
-if (!fs.existsSync(pf)) {
-  const s = [...c.getRandomValues(new Uint8Array(20))].map(b => ABC[b % 32]).join('');
-  fs.writeFileSync(pf, s.match(/.{4}/g).join('-') + '\n');
+const dir = subject(process.argv[2]);
+const D = (...p) => path.join(dir.data, ...p), E = (...p) => path.join(dir.enc, ...p);
+if (!fs.existsSync(D('questions.json'))) die('questions.json がありません。先に build_data.py か decrypt.mjs を実行してください。');
+
+// データの検査
+const qs = readJSON(D('questions.json')), bad = [], seen = new Set();
+for (const q of qs) {
+  const e = [];
+  if (!/^[\w-]+$/.test(q.id) || seen.has(q.id)) e.push('idが空・重複・不正');
+  seen.add(q.id);
+  if (!Number.isInteger(q.year)) e.push('yearが整数でない');
+  if (!q.stem || !q.cat || !q.dx || !q.point) e.push('stem/cat/dx/pointのどれかが空');
+  if (!Array.isArray(q.opts) || q.opts.length < 2 || q.opts.length > 5 || q.opts.some(o => !o)) e.push('optsは空でない2〜5個');
+  else {
+    if (!q.ans?.length || q.ans.some(a => !'abcde'.slice(0, q.opts.length).includes(a)) || [...q.ans].sort().join() !== q.ans.join()) e.push('ansが空・範囲外・順不同');
+    if (q.ex?.length !== q.opts.length || q.ex.some(x => !x)) e.push('exは選択肢と同じ数だけ必要');
+  }
+  if (!['解答', '仮解答', '推定'].includes(q.src)) e.push('srcは 解答/仮解答/推定');
+  if (!Array.isArray(q.img)) e.push('imgが配列でない');
+  else for (const [f] of q.img) if (!/^[\w-]+\.jpg$/.test(f) || !fs.existsSync(D('img', f))) e.push('図がない: ' + f);
+  if (e.length) bad.push(`${q.id}: ${e.join(' / ')}`);
 }
-const pass = fs.readFileSync(pf, 'utf8').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
-if (pass.length < 16) throw Error('合言葉は英数字16文字以上にしてください');
+if (!qs.length || bad.length) die(`問題データに不備があります（${bad.length}問）\n` + bad.slice(0, 10).join('\n') + (bad.length > 10 ? '\n…' : ''));
 
-// salt を引き継ぐと、合言葉を入力済みの端末で再入力がいらない。合言葉を変えるときは --all を付ける
-const all = process.argv.includes('--all'), mf = at('enc/meta.json');
-const salt = !all && fs.existsSync(mf) ? Buffer.from(JSON.parse(fs.readFileSync(mf, 'utf8')).salt, 'base64') : c.getRandomValues(new Uint8Array(16));
-const fresh = all || !fs.existsSync(mf);
-const base = await c.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-const key = await c.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt']);
-const seal = async buf => {
-  const iv = c.getRandomValues(new Uint8Array(12));
-  return Buffer.concat([iv, Buffer.from(await c.subtle.encrypt({name: 'AES-GCM', iv}, key, buf))]);
+const mf = at('enc/meta.json');
+if (!fs.existsSync(mf)) { // 最初の1回だけ合言葉と salt を作る
+  if (!fs.existsSync(at('data/passphrase.txt'))) fs.writeFileSync(at('data/passphrase.txt'), newPass() + '\n');
+  fs.mkdirSync(at('enc'), {recursive: true});
+  fs.writeFileSync(mf, JSON.stringify({salt: Buffer.from(random(16)).toString('base64'), iter: ITER}) + '\n');
+}
+const meta = readJSON(mf), key = await makeKey(readPass(), Buffer.from(meta.salt, 'base64'), meta.iter);
+// ほかの科目と違う合言葉で暗号化してしまうのを防ぐ
+for (const d of fs.readdirSync(at('enc'))) if (fs.existsSync(at('enc', d, 'q.bin'))) await unseal(key, at('enc', d, 'q.bin')).catch(() => die('data/passphrase.txt の合言葉が、今の enc/ と違います。'));
+fs.mkdirSync(dir.enc, {recursive: true});
+let wrote = 0;
+const put = async (name, buf) => { // 中身が同じファイルは書き直さない
+  if (fs.existsSync(E(name)) && (await unseal(key, E(name)).catch(() => null))?.equals(buf)) return;
+  fs.writeFileSync(E(name), await seal(key, buf)); wrote++;
 };
-
-fs.mkdirSync(at('enc'), {recursive: true});
-const qs = JSON.parse(fs.readFileSync(at('data/questions.json'), 'utf8')), files = {};
-let n = 0;
-for (const q of qs) for (const [f] of q.img) {
-  files[f] = `f${n++}.bin`;
-  if (fresh) fs.writeFileSync(at('enc/' + files[f]), await seal(fs.readFileSync(at('data/img/' + f))));
-}
-fs.writeFileSync(at('enc/q.bin'), await seal(Buffer.from(JSON.stringify({qs, files}))));
-fs.writeFileSync(at('enc/meta.json'), JSON.stringify({salt: Buffer.from(salt).toString('base64'), iter: ITER}) + '\n');
-console.log('図', n, '枚と問題', qs.length, '問を暗号化しました');
+const files = {};
+for (const q of qs) for (const [f] of q.img) { files[f] = `f${Object.keys(files).length}.bin`; await put(files[f], fs.readFileSync(D('img', f))); }
+await put('q.bin', Buffer.from(JSON.stringify({qs, files})));
+const used = new Set(Object.values(files));
+for (const f of fs.readdirSync(dir.enc)) if (/^f\d+\.bin$/.test(f) && !used.has(f)) fs.unlinkSync(E(f)); // 使わなくなった図
+console.log(`${qs.length}問・図${used.size}枚（書き換え ${wrote}ファイル）`);

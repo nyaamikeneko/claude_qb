@@ -200,7 +200,7 @@ const showImg = async (im, f) => {
 /* ---------- 利用状況の記録 ----------
    config.json の stats に送信先があるときだけ働く。
    解答（/answers）: 乱数の番号・科目・問題id・選択肢・正誤・自己評価・日時。
-   訪問（/visit）: 端末の特徴と使い方。NOTE を画面に出すまで（seen が空の間は）送らない。送る項目を変えたら NOTE も直す。
+   訪問（/visit）: 端末の特徴と使い方。説明を画面に出すまで（seen が空の間は）送らない。初回は短い説明だけを出し、全項目は NOTE に書く。送る項目を変えたら両方直す。
    qb-stat: {id: 乱数, off: 1なら停止, seen: 説明を出した時刻, q: [未送信の解答]}。合言葉そのものは送らず、復号鍵から作ったトークンを送る */
 let statUrl = '', token = '', sending = false, timer = 0;
 const stat = () => { let d; try { d = JSON.parse(localStorage.getItem('qb-stat')); } catch {} return {id: '', off: 0, seen: 0, ...(isObj(d) ? d : {}), q: Array.isArray(d?.q) ? d.q : []}; };
@@ -305,7 +305,7 @@ const track = async () => {
 const beginTrack = async () => {
   if (!statUrl || !token) return;
   let d = stat(); if (d.off) return;
-  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録について', NOTE + '<p>「データ管理」から変更できます。</p><button class="pri full" data-close style="margin-top:12px">閉じる</button>'); }
+  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録', '<p>アプリの改善のため、解答と使い方、IPアドレス、端末の特徴を記録しています。同じ端末の見分けにも使います。</p><div class="row" style="margin-top:14px"><button class="sec" data-act="note">詳細と設定</button><button class="pri" data-close>閉じる</button></div>'); }
   if (!V) newVisit();
   F ||= await finger(); track();
 };
@@ -349,7 +349,7 @@ const home = () => {
   <div class="chips" style="margin-top:8px" role="group" aria-label="年度">${[...new Set(Q.map(q => q.year))].map(y => chip('year', y, y, f.year.includes(y))).join('')}</div>
   ${cats().map(k => `<div class="crow"><button class="box" data-act="cat" data-v="${esc(k)}" aria-pressed="${f.cat.includes(k)}" aria-label="${esc(k)}を選ぶ"></button>${line(k, ys.filter(q => q.cat === k), k)}</div>`).join('')}
   ${f.cat.length ? `<button class="pri full stick" data-act="list" ${n ? '' : 'disabled'}>選んだ分野の問題一覧へ（${n}問）</button>` : ''}
-  ${statUrl && token ? `<p style="font-size:13px;color:var(--sub);margin-top:14px">利用状況を記録して${stat().off ? 'いません（停止中）' : 'います'}。<button data-act="data" style="color:var(--blue);text-decoration:underline">詳細</button></p>` : ''}`;
+  ${statUrl && token ? `<p style="font-size:13px;color:var(--sub);margin-top:14px">利用状況を記録して${stat().off ? 'いません（停止中）' : 'います'}。<button data-act="note" style="color:var(--blue);text-decoration:underline">詳細</button></p>` : ''}`;
 };
 
 const found = () => {
@@ -429,7 +429,7 @@ const memo = () => {
 const data = (msg = '') => sheet(`データ管理（${SUB.name}）`, `<p>解答履歴・メモ・フォルダは、このブラウザに保存されます。サイトデータを消したり別の端末で開いたりすると引き継がれません。ときどきバックアップしてください。</p>
   <h3>バックアップ</h3><button class="sec" data-act="copy">記録をコピー</button><textarea id="out" rows="3" readonly aria-label="バックアップの文字列" style="margin-top:8px">${esc(JSON.stringify({sub: SUB.id, ...S}))}</textarea>
   <h3>復元（今の記録は置き換わります）</h3><textarea id="in" rows="3" placeholder="コピーした記録を貼り付ける" aria-label="復元する記録"></textarea><button class="sec" data-act="restore">復元する</button>
-  ${statUrl && token ? `<h3>利用状況の記録</h3>${NOTE}<div class="row"><button class="sec" data-act="stat" aria-pressed="${!stat().off}">利用状況の送信：${stat().off ? 'オフ' : 'オン'}</button><button class="sec" data-act="forget">端末の情報を消して送信を止める</button></div>` : ''}
+  ${statUrl && token ? `<h3 id="rec" style="scroll-margin-top:64px">利用状況の記録</h3>${NOTE}<div class="row" style="margin-top:12px"><button class="sec" data-act="stat" aria-pressed="${!stat().off}">利用状況の送信：${stat().off ? 'オフ' : 'オン'}</button><button class="sec" data-act="forget">端末の情報を消して送信を止める</button></div>` : ''}
   <h3>初期化</h3><button class="sec danger" data-act="wipe">すべての記録を消す</button><p role="status" id="msg" style="margin-top:12px;color:var(--blue)">${esc(msg)}</p>`);
 
 let zw = 1;
@@ -439,7 +439,7 @@ const zoom = () => { $('#z-img').style.width = zw * 100 + '%'; };
 const toggle = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 const act = {
   sub: v => { if (v !== SUB.id) location.search = '?s=' + v; return true; },
-  home: () => go('home'), resume: () => go('quiz'), ref, memo, data: () => { data(); return true; },
+  home: () => go('home'), resume: () => go('quiz'), ref, memo, data: () => { data(); return true; }, note: () => { data(); $('#rec').scrollIntoView(); return true; },
   stat: () => { const d = stat(); d.off = d.off ? 0 : 1; if (d.off) { d.q = []; V = null; } else d.seen = Date.now(); const ok = setStat(d); render(); data(!ok ? '設定を保存できませんでした。' : d.off ? '送信を止めました。送信済みの端末の情報は90日で消えます。' : '送信を再開しました。'); if (ok && !d.off) beginTrack(); return true; },
   forget: async () => {
     const d = stat(); d.off = 1; d.q = []; V = null; const saved = setStat(d); let ok = !d.id;

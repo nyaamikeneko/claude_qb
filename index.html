@@ -305,7 +305,7 @@ const track = async () => {
 const beginTrack = async () => {
   if (!statUrl || !token) return;
   let d = stat(); if (d.off) return;
-  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録', '<p>アプリを良くするため、解答や使い方、IPアドレス、端末の情報を記録し、端末の推定などに使います。名前やメールアドレスは送りません。</p><div class="row" style="margin-top:14px"><button class="sec" data-act="note">詳細と設定</button><button class="pri" data-close>閉じる</button></div>'); }
+  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録', '<p>アプリを良くするため、解答や使い方、端末の情報を記録し、端末の推定などに使います。名前やメールアドレスは送りません。</p><div class="row" style="margin-top:14px"><button class="sec" data-act="note">詳細と設定</button><button class="pri" data-close>閉じる</button></div>'); }
   if (!V) newVisit();
   F ||= await finger(); track();
 };

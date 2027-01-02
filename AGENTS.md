@@ -11,7 +11,7 @@
 - 公開するのは `tools/encrypt.mjs` が作る `enc/` だけ。
 - コミット前に `git status` と `git diff --cached --stat` を見て、問題文・解答・図が平文で入っていないことを確かめる。
 - 図に氏名・ID・施設名などが写っていないか、`data/<科目>/img/` を全部見る。写っていたら `crop_top` で切るか、画像を塗りつぶす。
-- `index.html` は合言葉を扱う。外部スクリプト・解析タグ・外部への送信を足さない。例外は `worker/` への匿名の解答集計だけ。送る項目（乱数の番号・科目・問題id・選択肢・正誤・自己評価・日時）を増やすときは、先に利用者へ確認し、画面の説明も直す。合言葉・復号鍵・メモ・問題文は送らない。
+- `index.html` は合言葉を扱う。外部スクリプト・解析タグ・外部への送信を足さない。例外は `worker/` への利用状況の記録だけ。送る項目（`index.html` の `NOTE` に書いた解答・使い方・通信・端末の特徴）を増やすときは、先に利用者へ確認し、`NOTE` も直す。説明を表示する前と、送信オフの端末からは訪問記録を送らない。集めたデータをリポジトリに置かない。合言葉・復号鍵・メモ・問題文は送らない。
 - 集計の管理パスワード（`ADMIN_KEY`）とCloudflareのAPIトークンを、コード・コミット・Issue に書かない。
 
 ## 構成
@@ -105,10 +105,14 @@ PDFの形が違って読み取れないときは `build_data.py` を直すか、
 
 `opts` は2〜5個、`ans` はアルファベット順で複数可、`img` は `[ファイル名, 幅, 高さ]`（jpgのみ）、`src` は `解答`・`仮解答`・`推定`。`note`（注意書き）は任意。
 
-## 解答状況の集計
+## 利用状況の記録
 
 アプリは解答を `localStorage` の `qb-stat` にためて `worker/` に送る。届かなかった分は次に開いたときに送り直す。`?plain` では送らない。
 
+- 訪問記録（`/visit`）は、起動時と画面を離れたときに送る。IPと地域はサーバーで付け、90日で自動削除する（`KEEP` と cron）。
+- 端末と結びつけるのは、説明を表示した時刻（`since`）より後の解答だけ。前の解答は「匿名」と案内して集めたため、集計だけに使う。
+- 送信のオフは「データ管理」で1回押せば済む形を保つ。分かりにくくしない。
+- `schema.sql` を変えたら、先に `npx wrangler d1 execute qb-stats --remote --file schema.sql`、次に `npx wrangler deploy`、最後に画面を公開する。
 - サーバーは、合言葉の復号鍵から作ったトークンを持つ端末だけを受け付ける。**`tools/rekey.mjs` で合言葉を変えたら**、アプリで新しい合言葉を入れてから `stats.html` を開き、「今の合言葉で受け付ける」を押す。
 - 公開: `worker/` で `npx wrangler d1 create qb-stats` を実行して出たidを `wrangler.jsonc` に書き、`npx wrangler d1 execute qb-stats --remote --file schema.sql`、`npx wrangler deploy`、`npx wrangler secret put ADMIN_KEY` の順に実行する。最後にURL（末尾の `/` なし）を `config.json` の `stats` に書く。`wrangler.jsonc` は変更後に `npx wrangler deploy` で反映する。
 - フォークでは `config.json` の `stats` を空にするか、自分のサーバーを作って `ALLOWED_ORIGIN` を自分のサイトに変える。

@@ -3,7 +3,9 @@
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
-  // アクセスごとの記録は残さない（IPアドレスなどが入るため）。エラーだけ残す
+  // 90日を過ぎた訪問記録を毎日消す（UTC 18:17 = 日本時間 3:17）
+  "triggers": {"crons": ["17 18 * * *"]},
+  // Cloudflare側のログには残さない（消す時期を管理できないため）。エラーだけ残す
   "observability": {"enabled": true, "logs": {"enabled": true, "invocation_logs": false}},
   "vars": {"ALLOWED_ORIGIN": "https://nyaamikeneko.github.io"},
   // database_id は wrangler d1 create qb-stats で出た値（秘密ではない）

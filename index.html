@@ -197,11 +197,13 @@ const showImg = async (im, f) => {
   catch { im.alt = '図を読み込めませんでした。通信状態を確認して開き直してください。'; }
 };
 
-/* ---------- 解答状況の集計（匿名） ----------
-   config.json の stats に送信先があるときだけ働く。送るのは 乱数の番号・科目・問題id・選択肢・正誤・自己評価・日時。
-   qb-stat: {id: 乱数, off: 1なら停止, q: [未送信の解答]}。合言葉そのものは送らず、復号鍵から作ったトークンを送る */
+/* ---------- 利用状況の記録 ----------
+   config.json の stats に送信先があるときだけ働く。
+   解答（/answers）: 乱数の番号・科目・問題id・選択肢・正誤・自己評価・日時。
+   訪問（/visit）: 端末の特徴と使い方。NOTE を画面に出すまで（seen が空の間は）送らない。送る項目を変えたら NOTE も直す。
+   qb-stat: {id: 乱数, off: 1なら停止, seen: 説明を出した時刻, q: [未送信の解答]}。合言葉そのものは送らず、復号鍵から作ったトークンを送る */
 let statUrl = '', token = '', sending = false, timer = 0;
-const stat = () => { let d; try { d = JSON.parse(localStorage.getItem('qb-stat')); } catch {} return {id: '', off: 0, ...(isObj(d) ? d : {}), q: Array.isArray(d?.q) ? d.q : []}; };
+const stat = () => { let d; try { d = JSON.parse(localStorage.getItem('qb-stat')); } catch {} return {id: '', off: 0, seen: 0, ...(isObj(d) ? d : {}), q: Array.isArray(d?.q) ? d.q : []}; };
 const setStat = d => { try { localStorage.setItem('qb-stat', JSON.stringify(d)); return true; } catch { return false; } };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const makeToken = async raw => hex(await crypto.subtle.digest('SHA-256', new Uint8Array([...new TextEncoder().encode('qb-stats-v1:'), ...raw])));
@@ -221,8 +223,99 @@ const flush = async () => {
   const sent = new Set(ev.map(e => JSON.stringify(e))), n = stat(); n.q = n.q.filter(e => !sent.has(JSON.stringify(e))); setStat(n);
   if (n.q.length) timer = setTimeout(flush, 1000);
 };
+const NOTE = `<p>アプリを良くするため、次の内容を記録し、管理者が見ます。同じ端末かどうかの推定にも使います。</p>
+  <ul style="padding-left:1.3em;margin:8px 0"><li>解答：問題番号、選んだ選択肢、正誤、自己評価、日時</li><li>使い方：開いた画面、滞在時間、1問ごとの時間、途中でやめた問題、どのサイトから来たか</li><li>通信：IPアドレス、回線会社、IPから推定したおおよその地域</li><li>端末：OS、ブラウザ、機種、画面、言語、時間帯、性能、フォント、画像や音声の処理の特徴（フィンガープリント）</li></ul>
+  <p>解答と端末の情報は結びつけます。使い方・通信・端末の情報は90日で消します。名前、メモ、合言葉は送りません。</p>`;
+/* 端末の特徴。取れない項目は入れない */
+const finger = async () => {
+  const f = {}, n = navigator, mq = q => matchMedia(q).matches ? 1 : 0;
+  const put = async (k, fn) => { try { const v = await Promise.race([fn(), new Promise(r => setTimeout(r, 2000))]); if (v !== undefined && v !== null && v !== '') f[k] = v; } catch {} };
+  const h = async x => hex(await crypto.subtle.digest('SHA-256', typeof x === 'string' ? new TextEncoder().encode(x) : x)).slice(0, 16);
+  await put('ua', () => n.userAgent);
+  await put('langs', () => n.languages.join());
+  await put('tz', () => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await put('scr', () => [Math.min(screen.width, screen.height), Math.max(screen.width, screen.height)].join('x'));
+  await put('win', () => innerWidth + 'x' + innerHeight);
+  await put('dpr', () => devicePixelRatio);
+  await put('depth', () => screen.colorDepth);
+  await put('gamut', () => ['rec2020', 'p3', 'srgb'].find(g => mq(`(color-gamut:${g})`)));
+  await put('hdr', () => mq('(dynamic-range:high)'));
+  await put('dark', () => mq('(prefers-color-scheme:dark)'));
+  await put('motion', () => mq('(prefers-reduced-motion:reduce)'));
+  await put('touch', () => n.maxTouchPoints);
+  await put('cores', () => n.hardwareConcurrency);
+  await put('mem', () => n.deviceMemory);
+  await put('pwa', () => n.standalone || mq('(display-mode:standalone)') ? 1 : 0);
+  await put('net', () => n.connection?.effectiveType);
+  await put('text', () => { // 本体の文字サイズ設定（iPhoneの「さらに大きな文字」など）
+    const e = document.createElement('span'); e.style.cssText = 'position:absolute;visibility:hidden;font:16px sans-serif;font:-apple-system-body'; document.body.append(e);
+    const v = getComputedStyle(e).fontSize; e.remove(); return v;
+  });
+  if (n.userAgentData) await put('model', async () => {
+    const u = await n.userAgentData.getHighEntropyValues(['model', 'platformVersion', 'architecture']);
+    f.osv = `${u.platform} ${u.platformVersion || ''}`.trim(); if (u.architecture) f.arch = u.architecture; return u.model;
+  });
+  await put('fonts', () => {
+    const c = document.createElement('canvas').getContext('2d'), w = x => { c.font = '40px ' + x; return c.measureText('mmwwlliI0O@永あア漢').width; }, base = ['monospace', 'serif'].map(b => [b, w(b)]);
+    return ['Hiragino Sans', 'Hiragino Mincho ProN', 'Hiragino Maru Gothic ProN', 'YuGothic', 'Yu Gothic', 'YuMincho', 'Yu Mincho', 'Meiryo', 'MS Gothic', 'MS PGothic', 'BIZ UDGothic', 'UD Digi Kyokasho N-R', 'HGPGothicE', 'Toppan Bunkyu Gothic', 'Noto Sans JP', 'Noto Sans CJK JP', 'Roboto', 'Helvetica Neue', 'Avenir Next', 'Menlo', 'SF Pro Text', 'SF Mono', 'Segoe UI', 'Calibri', 'Cambria', 'Consolas', 'Aptos', 'Arial', 'Times New Roman', 'Century', 'Ubuntu', 'DejaVu Sans', 'PingFang SC', 'Malgun Gothic', 'Adobe Garamond Pro', 'Source Han Sans', 'Fira Code', 'JetBrains Mono']
+      .filter(x => base.some(([b, v]) => w(`"${x}",${b}`) !== v)).join();
+  });
+  const draw = () => {
+    const e = document.createElement('canvas'); e.width = 260; e.height = 60; const c = e.getContext('2d');
+    c.fillStyle = '#f60'; c.fillRect(120, 2, 60, 24); c.fillStyle = '#069'; c.font = '16px Arial'; c.fillText('QB 循環器 😀 fgi&', 3, 20);
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = 'rgba(90,200,0,.7)'; c.font = '18px serif'; c.fillText('永 Cwm fjord', 12, 44); c.beginPath(); c.arc(210, 30, 22, 0, 7); c.fill();
+    return new Uint8Array(c.getImageData(0, 0, 260, 60).data);
+  };
+  // 2回描いて違う、または単色が変わるなら、ブラウザが値をぼかしている
+  await put('canvas', async () => {
+    const c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#7b2d43'; c.fillRect(0, 0, 32, 32);
+    const a = await h(draw()); return a !== await h(draw()) || c.getImageData(0, 0, 32, 32).data.some((v, i) => v !== [123, 45, 67, 255][i % 4]) ? 'noise' : a;
+  });
+  await put('gpu', async () => {
+    const g = document.createElement('canvas').getContext('webgl'), x = g.getExtension('WEBGL_debug_renderer_info'), P = ['MAX_TEXTURE_SIZE', 'MAX_RENDERBUFFER_SIZE', 'MAX_VERTEX_UNIFORM_VECTORS', 'MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'ALIASED_POINT_SIZE_RANGE', 'MAX_VIEWPORT_DIMS'];
+    f.gl = await h(JSON.stringify([P.map(k => String(g.getParameter(g[k]))), g.getSupportedExtensions()]));
+    const v = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return v;
+  });
+  await put('audio', async () => {
+    const run = async () => {
+      const a = new OfflineAudioContext(1, 5000, 44100), o = a.createOscillator(), c = a.createDynamicsCompressor();
+      o.type = 'triangle'; o.frequency.value = 10000; c.threshold.value = -50; c.knee.value = 40; c.ratio.value = 12; c.attack.value = 0; c.release.value = .25;
+      o.connect(c); c.connect(a.destination); o.start(0); return h((await a.startRendering()).getChannelData(0).slice(4000));
+    };
+    const a = await run(); return a === await run() ? a : 'noise';
+  });
+  return f;
+};
+/* 訪問1回分。use: v {画面:[開いた回数,秒]}, q {問題id:[解答前の秒,解答後の秒,解答したか]} */
+let V = null, F = null;
+const newVisit = () => { V = {id: hex(crypto.getRandomValues(new Uint8Array(8))), at: Date.now(), last: '', v: {}, q: {}}; };
+const clock = () => { // 直前の操作からの時間を、今の画面と問題に足す。放置は5分までしか数えない
+  if (!V || document.hidden && V.hid) return;
+  const n = Date.now(), s = Math.max(0, Math.min(n - V.at, 3e5)) / 1000, o = V.v[view] ||= [0, 0], q = nowQ(); V.at = n; o[1] += s;
+  if (V.last !== view) { o[0]++; V.last = view; }
+  if (q) { const d = S.cur.done[q.id] ? 1 : 0, r = V.q[q.id] ||= [0, 0, 0]; r[d] += s; r[2] ||= d; }
+};
+const track = async () => {
+  const d = stat(); if (!statUrl || !token || d.off || !d.seen || !V || !F) return;
+  if (!d.id) { d.id = hex(crypto.getRandomValues(new Uint8Array(16))); if (!setStat(d)) return; }
+  const r = o => Object.fromEntries(Object.entries(o).slice(-300).map(([k, a]) => [k, a.map(Math.round)]));
+  let ref = ''; try { const u = new URL(document.referrer); if (u.origin !== location.origin) ref = u.origin; } catch {}
+  try { await fetch(statUrl + '/visit', {method: 'POST', body: JSON.stringify({token, uid: d.id, vid: V.id, since: d.seen, sub: SUB.id, ref, fp: F, v: r(V.v), q: r(V.q)}), keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer'}); } catch {}
+};
+const beginTrack = async () => {
+  if (!statUrl || !token) return;
+  let d = stat(); if (d.off) return;
+  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録について', NOTE + '<p>「データ管理」から変更できます。</p><button class="pri full" data-close style="margin-top:12px">閉じる</button>'); }
+  if (!V) newVisit();
+  F ||= await finger(); track();
+};
+document.addEventListener('click', clock, true);
+document.addEventListener('keydown', clock, true);
 addEventListener('online', () => flush());
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clock(); if (V) V.hid = Date.now(); flush(); track(); }
+  else if (V) { if (Date.now() - V.hid > 18e5) { newVisit(); track(); } V.at = Date.now(); V.hid = 0; }
+});
 
 const nowQ = () => view === 'quiz' && S.cur ? by[S.cur.ids[S.cur.i]] : null;
 const EV = ['◎', '○', '△', '×', '未'], EVN = ['◎', '○', '△', '×', '未演習'];
@@ -256,7 +349,7 @@ const home = () => {
   <div class="chips" style="margin-top:8px" role="group" aria-label="年度">${[...new Set(Q.map(q => q.year))].map(y => chip('year', y, y, f.year.includes(y))).join('')}</div>
   ${cats().map(k => `<div class="crow"><button class="box" data-act="cat" data-v="${esc(k)}" aria-pressed="${f.cat.includes(k)}" aria-label="${esc(k)}を選ぶ"></button>${line(k, ys.filter(q => q.cat === k), k)}</div>`).join('')}
   ${f.cat.length ? `<button class="pri full stick" data-act="list" ${n ? '' : 'disabled'}>選んだ分野の問題一覧へ（${n}問）</button>` : ''}
-  ${statUrl && token ? `<p style="font-size:13px;color:var(--sub);margin-top:14px">解答状況を匿名で集計して${stat().off ? 'いません（停止中）' : 'います'}。<button data-act="data" style="color:var(--blue);text-decoration:underline">内容と設定</button></p>` : ''}`;
+  ${statUrl && token ? `<p style="font-size:13px;color:var(--sub);margin-top:14px">利用状況を記録して${stat().off ? 'いません（停止中）' : 'います'}。<button data-act="data" style="color:var(--blue);text-decoration:underline">詳細</button></p>` : ''}`;
 };
 
 const found = () => {
@@ -336,7 +429,7 @@ const memo = () => {
 const data = (msg = '') => sheet(`データ管理（${SUB.name}）`, `<p>解答履歴・メモ・フォルダは、このブラウザに保存されます。サイトデータを消したり別の端末で開いたりすると引き継がれません。ときどきバックアップしてください。</p>
   <h3>バックアップ</h3><button class="sec" data-act="copy">記録をコピー</button><textarea id="out" rows="3" readonly aria-label="バックアップの文字列" style="margin-top:8px">${esc(JSON.stringify({sub: SUB.id, ...S}))}</textarea>
   <h3>復元（今の記録は置き換わります）</h3><textarea id="in" rows="3" placeholder="コピーした記録を貼り付ける" aria-label="復元する記録"></textarea><button class="sec" data-act="restore">復元する</button>
-  ${statUrl && token ? `<h3>解答状況の集計</h3><p>利用人数と問題ごとの正答率を知るため、解答を匿名で送っています。送るのは、この端末用の乱数の番号、科目、問題番号、選んだ選択肢、正誤、自己評価、日時です。名前、メモ、合言葉は送りません。</p><button class="sec" data-act="stat">${stat().off ? '送信を再開する' : '送信を止める'}</button>` : ''}
+  ${statUrl && token ? `<h3>利用状況の記録</h3>${NOTE}<div class="row"><button class="sec" data-act="stat" aria-pressed="${!stat().off}">利用状況の送信：${stat().off ? 'オフ' : 'オン'}</button><button class="sec" data-act="forget">端末の情報を消して送信を止める</button></div>` : ''}
   <h3>初期化</h3><button class="sec danger" data-act="wipe">すべての記録を消す</button><p role="status" id="msg" style="margin-top:12px;color:var(--blue)">${esc(msg)}</p>`);
 
 let zw = 1;
@@ -347,7 +440,12 @@ const toggle = (a, v) => a.includes(v) ? a.filter(x => x !== v) : [...a, v];
 const act = {
   sub: v => { if (v !== SUB.id) location.search = '?s=' + v; return true; },
   home: () => go('home'), resume: () => go('quiz'), ref, memo, data: () => { data(); return true; },
-  stat: () => { const d = stat(); d.off = d.off ? 0 : 1; if (d.off) d.q = []; const ok = setStat(d); render(); data(!ok ? '設定を保存できませんでした。' : d.off ? '送信を止めました。送信済みの分は残ります。' : '送信を再開しました。'); return true; },
+  stat: () => { const d = stat(); d.off = d.off ? 0 : 1; if (d.off) { d.q = []; V = null; } else d.seen = Date.now(); const ok = setStat(d); render(); data(!ok ? '設定を保存できませんでした。' : d.off ? '送信を止めました。送信済みの端末の情報は90日で消えます。' : '送信を再開しました。'); if (ok && !d.off) beginTrack(); return true; },
+  forget: async () => {
+    const d = stat(); d.off = 1; d.q = []; V = null; const saved = setStat(d); let ok = !d.id;
+    if (d.id) try { ok = (await fetch(statUrl + '/forget', {method: 'POST', body: JSON.stringify({token, uid: d.id}), credentials: 'omit', referrerPolicy: 'no-referrer'})).ok; } catch {}
+    render(); data(!saved ? '設定を保存できませんでした。' : ok ? '端末の情報を消し、送信を止めました。解答の集計は残ります。' : '送信は止めましたが、消せませんでした。通信状態を確認してもう一度押してください。'); return true;
+  },
   year: v => { S.filt.year = toggle(S.filt.year, +v); }, cat: v => { S.filt.cat = toggle(S.filt.cat, v); },
   show: v => { S.filt.cat = v ? [v] : []; word = ''; go('list'); }, list: () => { word = ''; go('list'); },
   ev: v => { S.filt.ev = toggle(S.filt.ev || EV, v); }, sort: v => { S.filt.sort = v; }, only: v => { S.filt.only = S.filt.only === v ? '' : v; }, rnd: () => { S.filt.rnd = S.filt.rnd ? 0 : 1; },
@@ -401,7 +499,7 @@ document.addEventListener('keydown', e => {
 
 const boot = j => { Q = j; by = Object.fromEntries(Q.map(q => [q.id, q])); fix(); save(); render(); };
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const unlock = async raw => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), d = JSON.parse(new TextDecoder().decode(await dec(k, 'q.bin'))); secret = k; files = d.files; token = await makeToken(raw); boot(d.qs); flush(); };
+const unlock = async raw => { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), d = JSON.parse(new TextDecoder().decode(await dec(k, 'q.bin'))); secret = k; files = d.files; token = await makeToken(raw); boot(d.qs); flush(); beginTrack(); };
 const gate = (meta, msg = '') => {
   $('#main').innerHTML = `<form class="card" id="gate"><h2>合言葉を入力</h2><p>共有された合言葉を入れると問題が表示されます。この端末では次回から入力を省けます。</p><input class="find" id="pass" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="合言葉" style="margin-top:12px"><button class="pri full">開く</button><p role="status" id="gate-msg" style="margin-top:10px;color:var(--red)">${esc(msg)}</p></form>`;
   $('#gate').onsubmit = async e => {

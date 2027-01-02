@@ -31,6 +31,7 @@ summary small{display:block;color:var(--sub);font-size:13px}
 .bar{display:block;grid-column:1/-1;height:8px;border-radius:4px;background:#e3e6ec;overflow:hidden}.bar i{display:block;height:100%;background:var(--mark);border-radius:0 4px 4px 0}
 .op{display:grid;grid-template-columns:72px 1fr 88px;gap:8px;align-items:center;font-size:14px;margin:6px 0}.op .bar{grid-column:auto}
 .warn{background:#fff6dc;color:#5c4300}
+.dev>summary{grid-template-columns:1fr auto}.dev td:first-child{color:var(--sub);white-space:nowrap;padding-right:10px;vertical-align:top}.dev td{overflow-wrap:anywhere}.dev h3{font-size:15px;margin:14px 0 2px}
 </style>
 </head>
 <body>
@@ -64,16 +65,59 @@ const questions = async () => { // 復号鍵がない端末では問題番号だ
 };
 const load = async () => {
   $('#main').innerHTML = '<p class="card">読み込んでいます…</p>';
-  try { const r = await call('/summary?sub=' + sub); await questions(); D = r; D.mine = token && await sha(enc(token)); set('qb-admin', pw); draw(); }
+  try { const [r, v] = await Promise.all([call('/summary?sub=' + sub), call('/devices')]); await questions(); v.devices.forEach(read); D = {...r, dev: v}; D.mine = token && await sha(enc(token)); set('qb-admin', pw); draw(); }
   catch (e) {
     if (e.message === 'password') { const had = pw; pw = ''; set('qb-admin', null); return login(had && 'パスワードが違います。'); }
     $('#main').innerHTML = '<div class="card"><p>集計を読み込めませんでした。</p><div class="row"><button id="again">もう一度読み込む</button></div></div>'; $('#again').onclick = load;
   }
 };
+const tm = id => { const x = D.times.find(t => t.id === id); return x ? `${x.sec ? `・解答まで平均${Math.round(x.sec)}秒` : ''}・解かずに終えた ${x.quit}回` : ''; };
+
+/* ---------- 端末（フィンガープリント） ---------- */
+const PHONE = {'320x568@2': 'SE（第1世代）', '375x667@2': 'SE（第2・3世代）・8', '414x736@3': '8 Plus', '375x812@3': 'X・XS・11 Pro・12/13 mini', '414x896@2': 'XR・11', '414x896@3': 'XS Max・11 Pro Max', '390x844@3': '12・13・14・16e', '428x926@3': '12/13 Pro Max・14 Plus', '393x852@3': '14 Pro・15・15 Pro・16', '430x932@3': '14 Pro Max・15 Plus・15 Pro Max・16 Plus', '402x874@3': '16 Pro・17・17 Pro', '440x956@3': '16/17 Pro Max', '420x912@3': 'Air'};
+const when = t => new Date(t).toLocaleString('ja-JP', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}), dur = s => s < 60 ? Math.round(s) + '秒' : Math.round(s / 60) + '分';
+const read = d => { // UAは名乗りどおりとは限らない。iPadはMacと名乗るのでタッチ点数で分ける
+  const f = d.fp, u = f.ua || '', m = r => (u.match(r) || [])[1];
+  d.os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || /Macintosh/.test(u) && f.touch > 1 ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : /CrOS/.test(u) ? 'ChromeOS' : /Linux/.test(u) ? 'Linux' : '不明';
+  const b = [['LINE', /Line\/(\d+)/], ['Edge', /Edg(?:iOS|A)?\/(\d+)/], ['Chrome', /CriOS\/(\d+)/], ['Firefox', /(?:FxiOS|Firefox)\/(\d+)/], ['Google アプリ', /GSA\/(\d+)/], ['Samsung', /SamsungBrowser\/(\d+)/], ['Chrome', /Chrome\/(\d+)/], ['Safari', /Version\/([\d.]+)/]].find(x => x[1].test(u));
+  d.br = b ? b[0] : '不明'; d.brv = b ? m(b[1]) : '';
+  d.model = f.model || (d.os === 'iPhone' ? 'iPhone ' + (PHONE[f.scr + '@' + f.dpr] || '（不明）') : '');
+  d.place = [d.net.country, d.net.region, d.net.city].filter(Boolean).join(' ') || '不明';
+  return d;
+};
+const ITEMS = [['IPアドレス', d => d.ip], ['回線会社', d => d.net.org], ['推定地域', d => d.place], ['OS', d => d.os], ['ブラウザと版', d => d.br + ' ' + d.brv], ['機種（候補）', d => d.model], ['画面', d => d.fp.scr && d.fp.scr + ' @' + d.fp.dpr], ['色域', d => d.fp.gamut], ['文字サイズ', d => d.fp.text], ['言語', d => d.fp.langs], ['時間帯', d => d.fp.tz], ['CPUコア数', d => d.fp.cores], ['メモリ', d => d.fp.mem], ['GPU', d => d.fp.gpu], ['WebGL', d => d.fp.gl], ['Canvas', d => d.fp.canvas], ['音声処理', d => d.fp.audio], ['フォント', d => d.fp.fonts]];
+const HARD = ['OS', '機種（候補）', 'CPUコア数', 'メモリ'], SOFT = ['画面', '色域', '文字サイズ', '言語', '時間帯', 'GPU', 'WebGL', 'Canvas', '音声処理', 'フォント'], val = Object.fromEntries(ITEMS);
+const noise = v => v === undefined || v === 'noise';
+/* 変わらないはずの項目が全部同じで、変わりうる項目の違いが2つまでなら候補。
+   似た端末がほかにもあるか、IPが重なるか、使った時期が重ならないか（番号が消えた後に使い始めたか）で確からしさを分ける */
+const like = (a, b) => HARD.every(k => val[k](a) === val[k](b)) && (!/iPhone|Android/.test(a.os) || a.fp.scr === b.fp.scr) && SOFT.filter(k => !noise(val[k](a)) && !noise(val[k](b)) && val[k](a) !== val[k](b)).length <= 2;
+const same = (d, all) => { const r = all.filter(x => x !== d && like(x, d)); return r.map(x => {
+  const ip = x.ips.some(i => i && d.ips.includes(i)), rare = r.length === 1, apart = x.first > d.last || d.first > x.last, n = ip + rare;
+  return {x, lv: apart && n === 2 ? '高' : apart && n ? '中' : '低', why: [ip ? '同じIPを使った' : 'IPは別', rare ? '似た端末はほかにない' : `似た端末が${r.length}台`, apart ? '使った時期が重ならない' : '同じ時期に両方使われた', '一致: ' + SOFT.filter(k => !noise(val[k](x)) && val[k](x) === val[k](d)).join('・')]};
+}).sort((a, b) => '高中低'.indexOf(a.lv) - '高中低'.indexOf(b.lv)); };
+const rowsOf = r => `<table>${r.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`;
+const share = (all, f) => { const o = {}; for (const d of all) { const k = f(d) ?? '（取れず）'; o[k] = (o[k] || 0) + 1; } return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+const devices = all => {
+  const N = all.length; if (!N) return '<section class="card"><h2>端末</h2><p>まだ記録がありません。</p></section>';
+  const strong = ITEMS.map(([k, f]) => { const s = share(all, f); return {k, kinds: s.length, one: s.filter(x => x[1] === 1).length, bits: s.reduce((a, [, n]) => a - n / N * Math.log2(n / N), 0)}; }).sort((a, b) => b.bits - a.bits);
+  const uniq = share(all, d => JSON.stringify([...HARD, ...SOFT].map(k => val[k](d)))).filter(x => x[1] === 1).length;
+  return `<section class="card"><h2>端末（直近${D.dev.keep}日・${N}台）</h2><p class="sub">押すと詳細が出ます。機種と地域は推定です。</p>${all.map((d, i) => `<details class="dev" data-i="${i}"><summary><span><b>${d.uid.slice(0, 6)}</b>　${esc(d.os)}・${esc(d.br)}<small>${esc([d.model, d.place, d.net.org].filter(Boolean).join('・'))}</small><small>${esc(d.ip)}</small></span><span class="r">${d.n}回<small>${when(d.last)}</small></span></summary><div></div></details>`).join('')}</section>
+  <section class="card"><h2>内訳</h2>${[['OS', d => d.os], ['ブラウザ', d => d.br], ['地域', d => d.place]].map(([t, f]) => `<h3 style="font-size:15px;margin:12px 0 0">${t}</h3>${share(all, f).slice(0, 8).map(([k, n]) => `<div style="display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:6px"><span>${esc(k)}</span><span class="r">${n}台</span>${bar(n, N)}</div>`).join('')}`).join('')}</section>
+  <section class="card"><h2>見分ける力</h2><p class="sub">IPを除く特徴の組み合わせが1台だけだったのは ${uniq}/${N}台（${pct(uniq, N)}）。「1台だけ」は、その項目だけで特定できた端末の数です。</p><table><tr><th>項目</th><th class="r">種類</th><th class="r">1台だけ</th><th class="r">情報量</th></tr>${strong.map(x => `<tr><td>${x.k}</td><td class="r">${x.kinds}</td><td class="r">${x.one}台</td><td class="r">${x.bits.toFixed(1)} bit</td></tr>`).join('')}</table></section>`;
+};
+const detail = async (el, all) => {
+  const d = all[el.dataset.i], box = el.querySelector('div'); if (el.dataset.ok) return; el.dataset.ok = 1; box.textContent = '読み込んでいます…';
+  let r; try { r = await call('/device?uid=' + d.uid); } catch { box.textContent = '読み込めませんでした。閉じてもう一度開いてください。'; delete el.dataset.ok; return; }
+  const V = {home: 'ホーム', list: '一覧', quiz: '演習', result: '結果'}, c = same(d, all), f = d.fp, yn = v => v === undefined ? '（取れず）' : v ? 'はい' : 'いいえ';
+  box.innerHTML = `<h3>同じ端末の候補</h3>${c.slice(0, 5).map(({x, lv, why}) => `<p><b>${x.uid.slice(0, 6)}</b>　確からしさ ${lv}<br><span class="sub">${esc(why.join('／'))}</span></p>`).join('') || '<p class="sub">ありません</p>'}${c.length > 5 ? `<p class="sub">ほか${c.length - 5}台</p>` : ''}
+    <h3>訪問（新しい順）</h3>${r.visits.map(v => { const q = Object.values(v.q), s = Object.values(v.v).reduce((a, x) => a + x[1], 0); return `<p>${when(v.t)}　${dur(s)}<br><span class="sub">${esc([v.ip, [v.net.region, v.net.city].filter(Boolean).join(' '), v.net.org, v.ref && v.ref + ' から', `問題${q.length}問・解かずに終えた${q.filter(x => !x[2]).length}問`, Object.entries(v.v).map(([k, x]) => `${V[k] || k}${dur(x[1])}`).join(' ')].filter(Boolean).join('／'))}</span></p>`; }).join('')}
+    <h3>解答（記録の説明を表示した後）</h3>${r.answers.length ? `<p class="sub">${r.answers.length}回・正答率${pct(r.answers.filter(a => a.ok).length, r.answers.length)}</p><table>${r.answers.slice(0, 50).map(a => `<tr><td>${when(a.t)}</td><td>${esc(a.qid)}</td><td>${esc(a.a)} ${a.ok ? '正解' : '不正解'}</td></tr>`).join('')}</table>` : '<p class="sub">ありません</p>'}
+    <h3>フィンガープリント</h3>${rowsOf([['番号', d.uid], ['初回', when(d.first)], ...ITEMS.map(([k, g]) => [k, g(d) === 'noise' ? 'ブラウザが値をぼかしている' : g(d) || '（取れず）']), ['OSの版', f.osv || '（取れず）'], ['タッチ点数', f.touch ?? '（取れず）'], ['表示領域', f.win || ''], ['ダークモード', yn(f.dark)], ['動きを減らす', yn(f.motion)], ['HDR', yn(f.hdr)], ['ホーム画面から起動', yn(f.pwa)], ['回線の速さ', f.net || '（取れず）'], ['TLS / HTTP', [d.net.tls, d.net.http].filter(Boolean).join(' / ')], ['UA', f.ua || '']])}`;
+};
 const list = () => {
   const rate = q => q.ok / q.users, r = D.qs.filter(q => !cat || qs[q.id]?.cat === cat).sort(sort === 'low' ? (a, b) => rate(a) - rate(b) || b.users - a.users : sort === 'many' ? (a, b) => b.users - a.users : (a, b) => a.id < b.id ? -1 : 1);
   return r.map(q => { const i = qs[q.id]; return `<details><summary><span><b>${esc(q.id)}</b><small>${i ? esc(i.dx) : ''}</small></span><span class="r">${pct(q.ok, q.users)}<small>${q.ok}/${q.users}人</small></span>${bar(q.ok, q.users)}</summary>
-    ${[...'abcde'].slice(0, i ? i.opts.length : 5).map(l => `<div class="op"><span>${l}${i?.ans.includes(l) ? ' 正解' : ''}</span>${bar(q[l], q.users)}<span class="r">${q[l]}人 ${pct(q[l], q.users)}</span></div>`).join('')}<p class="sub" style="margin-bottom:10px">解き直しを含む解答 ${q.n}回</p></details>`; }).join('') || '<p>まだ解答がありません。</p>';
+    ${[...'abcde'].slice(0, i ? i.opts.length : 5).map(l => `<div class="op"><span>${l}${i?.ans.includes(l) ? ' 正解' : ''}</span>${bar(q[l], q.users)}<span class="r">${q[l]}人 ${pct(q[l], q.users)}</span></div>`).join('')}<p class="sub" style="margin-bottom:10px">解き直しを含む解答 ${q.n}回${tm(q.id)}</p></details>`; }).join('') || '<p>まだ解答がありません。</p>';
 };
 const draw = () => {
   const t = D.total, by = {}, days = [...Array(14)].map((_, k) => { const d = new Date(D.today + 324e5 - (13 - k) * 864e5).toISOString().slice(0, 10); return D.days.find(x => x.d === d) || {d, n: 0, users: 0}; }), max = Math.max(1, ...days.map(d => d.n));
@@ -90,9 +134,11 @@ const draw = () => {
   ${cats.length ? `<section class="card"><h2>分野ごとの正答率</h2>${cats.map(([c, o]) => `<div style="display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:10px"><span>${esc(c)}</span><span class="r">${pct(o.ok, o.n)} <span class="sub">${o.ok}/${o.n}</span></span>${bar(o.ok, o.n)}</div>`).join('')}</section>` : ''}
   <section class="card"><h2>問題ごとの正答率</h2><p class="sub">各端末の1回目の解答で計算しています。押すと選択肢の内訳が出ます。</p>
     <div class="row"><select id="sort" aria-label="並び順">${[['low', '正答率が低い順'], ['many', '解いた人が多い順'], ['id', '問題番号順']].map(([k, n]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${n}</option>`).join('')}</select>${cats.length ? `<select id="cat" aria-label="分野"><option value="">すべての分野</option>${cats.map(([c]) => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}</div><div id="list">${list()}</div></section>
-  <section class="card"><h2>端末ごとの状況</h2><table><tr><th>番号</th><th class="r">問題数</th><th class="r">正答率</th><th class="r">最後の解答</th></tr>${D.users.map(u => `<tr><td>${esc(u.uid)}</td><td class="r">${u.qs}</td><td class="r">${pct(u.ok, u.n)}</td><td class="r">${new Date(u.last).toLocaleDateString('ja-JP')}</td></tr>`).join('')}</table></section>
+  <section class="card"><h2>端末ごとの成績</h2><p class="sub">「匿名」と案内していた時期の解答を含むため、番号は出しません。</p><table><tr><th class="r">問題数</th><th class="r">正答率</th><th class="r">最後の解答</th></tr>${D.users.map(u => `<tr><td class="r">${u.qs}</td><td class="r">${pct(u.ok, u.n)}</td><td class="r">${new Date(u.last).toLocaleDateString('ja-JP')}</td></tr>`).join('')}</table></section>
+  ${devices(D.dev.devices)}
   <div class="row"><button id="again">更新</button><button id="out">ログアウト</button></div>`;
   const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
+  for (const e of document.querySelectorAll('.dev')) e.ontoggle = () => { if (e.open) detail(e, D.dev.devices); };
   on('#sub', 'onchange', e => { sub = e.target.value; cat = ''; load(); });
   on('#sort', 'onchange', e => { sort = e.target.value; $('#list').innerHTML = list(); });
   on('#cat', 'onchange', e => { cat = e.target.value; $('#list').innerHTML = list(); });

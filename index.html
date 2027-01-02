@@ -223,9 +223,9 @@ const flush = async () => {
   const sent = new Set(ev.map(e => JSON.stringify(e))), n = stat(); n.q = n.q.filter(e => !sent.has(JSON.stringify(e))); setStat(n);
   if (n.q.length) timer = setTimeout(flush, 1000);
 };
-const NOTE = `<p>アプリを良くするため、次の内容を記録し、管理者が見ます。同じ端末かどうかの推定にも使います。</p>
-  <ul style="padding-left:1.3em;margin:8px 0"><li>解答：問題番号、選んだ選択肢、正誤、自己評価、日時</li><li>使い方：開いた画面、滞在時間、1問ごとの時間、途中でやめた問題、どのサイトから来たか</li><li>通信：IPアドレス、回線会社、IPから推定したおおよその地域</li><li>端末：OS、ブラウザ、機種、画面、言語、時間帯、性能、フォント、画像や音声の処理の特徴（フィンガープリント）</li></ul>
-  <p>解答と端末の情報は結びつけます。使い方・通信・端末の情報は90日で消します。名前、メモ、合言葉は送りません。</p>`;
+const NOTE = `<p>アプリを良くするため、次の内容を記録し、端末の推定などに使います。</p>
+  <ul style="padding-left:1.3em;margin:8px 0"><li>解答と自己評価</li><li>使い方（開いた画面、時間、参照元）</li><li>IPアドレスとおおよその地域</li><li>端末の情報（OS、ブラウザ、画面、フォント、描画の特徴など）</li></ul>
+  <p>解答以外は90日で消します。名前、メールアドレス、メモ、合言葉は送りません。</p>`;
 /* 端末の特徴。取れない項目は入れない */
 const finger = async () => {
   const f = {}, n = navigator, mq = q => matchMedia(q).matches ? 1 : 0;
@@ -305,7 +305,7 @@ const track = async () => {
 const beginTrack = async () => {
   if (!statUrl || !token) return;
   let d = stat(); if (d.off) return;
-  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録', '<p>アプリの改善のため、解答と使い方、IPアドレス、端末の特徴を記録しています。同じ端末の見分けにも使います。</p><div class="row" style="margin-top:14px"><button class="sec" data-act="note">詳細と設定</button><button class="pri" data-close>閉じる</button></div>'); }
+  if (!d.seen) { d.seen = Date.now(); if (!setStat(d)) return; sheet('利用状況の記録', '<p>アプリを良くするため、解答や使い方、IPアドレス、端末の情報を記録し、端末の推定などに使います。名前やメールアドレスは送りません。</p><div class="row" style="margin-top:14px"><button class="sec" data-act="note">詳細と設定</button><button class="pri" data-close>閉じる</button></div>'); }
   if (!V) newVisit();
   F ||= await finger(); track();
 };

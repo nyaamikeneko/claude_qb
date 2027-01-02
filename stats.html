@@ -108,10 +108,12 @@ const devices = all => {
 const detail = async (el, all) => {
   const d = all[el.dataset.i], box = el.querySelector('div'); if (el.dataset.ok) return; el.dataset.ok = 1; box.textContent = '読み込んでいます…';
   let r; try { r = await call('/device?uid=' + d.uid); } catch { box.textContent = '読み込めませんでした。閉じてもう一度開いてください。'; delete el.dataset.ok; return; }
+  // 端末情報をオフにしていた間の解答は結びつけない（訪問の時間内の解答だけを出す）
+  r.answers = r.answers.filter(a => r.visits.some(v => a.t > v.t - 6e4 && a.t < v.last + 6e4));
   const V = {home: 'ホーム', list: '一覧', quiz: '演習', result: '結果'}, c = same(d, all), f = d.fp, yn = v => v === undefined ? '（取れず）' : v ? 'はい' : 'いいえ';
   box.innerHTML = `<h3>同じ端末の候補</h3>${c.slice(0, 5).map(({x, lv, why}) => `<p><b>${x.uid.slice(0, 6)}</b>　確からしさ ${lv}<br><span class="sub">${esc(why.join('／'))}</span></p>`).join('') || '<p class="sub">ありません</p>'}${c.length > 5 ? `<p class="sub">ほか${c.length - 5}台</p>` : ''}
     <h3>訪問（新しい順）</h3>${r.visits.map(v => { const q = Object.values(v.q), s = Object.values(v.v).reduce((a, x) => a + x[1], 0); return `<p>${when(v.t)}　${dur(s)}<br><span class="sub">${esc([v.ip, [v.net.region, v.net.city].filter(Boolean).join(' '), v.net.org, v.ref && v.ref + ' から', `問題${q.length}問・解かずに終えた${q.filter(x => !x[2]).length}問`, Object.entries(v.v).map(([k, x]) => `${V[k] || k}${dur(x[1])}`).join(' ')].filter(Boolean).join('／'))}</span></p>`; }).join('')}
-    <h3>解答（記録の説明を表示した後）</h3>${r.answers.length ? `<p class="sub">${r.answers.length}回・正答率${pct(r.answers.filter(a => a.ok).length, r.answers.length)}</p><table>${r.answers.slice(0, 50).map(a => `<tr><td>${when(a.t)}</td><td>${esc(a.qid)}</td><td>${esc(a.a)} ${a.ok ? '正解' : '不正解'}</td></tr>`).join('')}</table>` : '<p class="sub">ありません</p>'}
+    <h3>解答（訪問中のもの）</h3>${r.answers.length ? `<p class="sub">${r.answers.length}回・正答率${pct(r.answers.filter(a => a.ok).length, r.answers.length)}</p><table>${r.answers.slice(0, 50).map(a => `<tr><td>${when(a.t)}</td><td>${esc(a.qid)}</td><td>${esc(a.a)} ${a.ok ? '正解' : '不正解'}</td></tr>`).join('')}</table>` : '<p class="sub">ありません</p>'}
     <h3>フィンガープリント</h3>${rowsOf([['番号', d.uid], ['初回', when(d.first)], ...ITEMS.map(([k, g]) => [k, g(d) === 'noise' ? 'ブラウザが値をぼかしている' : g(d) || '（取れず）']), ['OSの版', f.osv || '（取れず）'], ['タッチ点数', f.touch ?? '（取れず）'], ['表示領域', f.win || ''], ['ダークモード', yn(f.dark)], ['動きを減らす', yn(f.motion)], ['HDR', yn(f.hdr)], ['ホーム画面から起動', yn(f.pwa)], ['回線の速さ', f.net || '（取れず）'], ['TLS / HTTP', [d.net.tls, d.net.http].filter(Boolean).join(' / ')], ['UA', f.ua || '']])}`;
 };
 const list = () => {
